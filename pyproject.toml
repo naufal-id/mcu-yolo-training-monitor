@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcu-yolo-training-monitor"
+version = "1.0.0"
+description = "Cross-OS live YOLO training monitor with a multi-MCU latency, RAM and Flash estimator."
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Naufal Nabil Ariq" }]
+requires-python = ">=3.10"
+keywords = ["yolo", "yolov5", "yolov8", "tinyml", "esp32", "mcu", "onnx", "training-monitor"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = []
+
+[project.optional-dependencies]
+telemetry = ["psutil>=5.9"]
+charts = ["pillow>=10.0"]
+onnx = ["numpy>=1.24", "onnx>=1.14", "onnxruntime>=1.16"]
+full = [
+    "psutil>=5.9",
+    "pillow>=10.0",
+    "numpy>=1.24",
+    "onnx>=1.14",
+    "onnxruntime>=1.16",
+]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+mcu-train-monitor = "mcu_yolo_monitor.cli:main"
+mtm = "mcu_yolo_monitor.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+mcu_yolo_monitor = ["web/*"]

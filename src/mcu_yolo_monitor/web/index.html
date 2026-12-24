@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>MCU YOLO Training Monitor</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#mainContent" data-i18n="skip_main">Skip to dashboard</a>
+
+  <div class="app-shell">
+    <header class="topbar" role="banner">
+      <div class="brand-block">
+        <div class="brand-row">
+          <span class="brand-icon" aria-hidden="true">
+            <svg class="ico ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
+              <polyline points="22 12 18 12 15 20 9 4 6 12 2 12"></polyline>
+            </svg>
+          </span>
+          <h1 class="page-title" data-i18n="app_title">MCU YOLO Training Monitor</h1>
+          <span id="statusBadge" class="status-badge" role="status">Waiting</span>
+        </div>
+        <p id="statusSubtitle" class="page-sub" data-i18n="status_connecting">Connecting to local monitor server...</p>
+        <p id="statusLive" class="sr-only" aria-live="polite"></p>
+      </div>
+
+      <div class="header-controls">
+        <div class="switcher-group">
+          <label class="ctrl-field" for="selRun">
+            <span class="ctrl-label" data-i18n="label_run">Run</span>
+            <select id="selRun" class="ctrl-select" aria-label="Select training run"></select>
+          </label>
+          <label class="ctrl-field" for="selTarget">
+            <span class="ctrl-label" data-i18n="label_target">MCU Target</span>
+            <select id="selTarget" class="ctrl-select" aria-label="Select MCU target"></select>
+          </label>
+        </div>
+
+        <nav class="toolbar" aria-label="Dashboard controls">
+          <button id="btnPause" type="button" class="btn" aria-pressed="false" data-i18n="btn_pause">Pause Polling</button>
+          <button id="btnRefresh" type="button" class="btn" data-i18n="btn_refresh">Refresh</button>
+          <button id="btnDownloadPng" type="button" class="btn" data-i18n="btn_png">Export PNG</button>
+          <button id="btnToggleAll" type="button" class="btn" aria-pressed="false" data-i18n="btn_collapse_all">Collapse All</button>
+
+          <div class="seg-group" role="group" aria-label="Language switch">
+            <button id="btnLangEn" type="button" class="seg-btn" data-lang="en" aria-pressed="true">EN</button>
+            <button id="btnLangId" type="button" class="seg-btn" data-lang="id" aria-pressed="false">ID</button>
+          </div>
+
+          <button id="btnTheme" type="button" class="btn" aria-pressed="false" data-i18n="btn_theme_dark">Dark Mode</button>
+        </nav>
+      </div>
+    </header>
+
+    <section class="env-strip" aria-label="Detected environment">
+      <div class="env-card">
+        <div class="env-k" data-i18n="env_model">Model</div>
+        <div id="envModelVal" class="env-v mono">-</div>
+        <div id="envModelSub" class="env-s">-</div>
+      </div>
+      <div class="env-card">
+        <div class="env-k" data-i18n="env_device">Device</div>
+        <div id="envDeviceVal" class="env-v mono">-</div>
+        <div id="envDeviceSub" class="env-s">-</div>
+      </div>
+      <div class="env-card">
+        <div class="env-k" data-i18n="env_os">OS</div>
+        <div id="envOsVal" class="env-v mono">-</div>
+        <div id="envOsSub" class="env-s">-</div>
+      </div>
+      <div class="env-card">
+        <div class="env-k" data-i18n="env_hardware">Hardware</div>
+        <div id="envHwVal" class="env-v mono">-</div>
+        <div id="envHwSub" class="env-s">-</div>
+      </div>
+    </section>
+
+    <main id="mainContent" class="main-content" tabindex="-1">
+      <div id="errorBanner" class="state-banner is-error hidden" role="alert">
+        <strong id="errorTitle" data-i18n="err_prefix">Error:</strong>
+        <span id="errorDetail"></span>
+      </div>
+
+      <div id="noticeBanner" class="state-banner is-info hidden" role="status">
+        <span id="noticeDetail"></span>
+        <button id="btnCloseNotice" type="button" class="btn btn-sm" data-i18n="btn_dismiss">Dismiss</button>
+      </div>
+
+      <section class="panel-card" data-sec-card="status">
+        <div class="panel-head">
+          <div class="head-copy">
+            <h2 class="panel-title" data-i18n="sec_status">Training Status</h2>
+            <p id="progressTiming" class="panel-sub">-</p>
+          </div>
+          <div class="sec-actions">
+            <span id="progressPctBadge" class="inline-pill mono">0.0%</span>
+            <button type="button" class="btn-collapse" data-sec="status" aria-controls="secBodyStatus" aria-expanded="true">
+              <span class="collapse-label">Collapse</span>
+            </button>
+          </div>
+        </div>
+        <div id="secBodyStatus" class="sec-body">
+          <div class="progress-head">
+            <span id="progressLabel" class="progress-label mono">Epoch 0 / 0 (0.0%)</span>
+            <span id="progressStateText" class="panel-sub">-</span>
+          </div>
+          <div id="progressBar" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="progressLabel">
+            <div id="progressFill" class="progress-fill"></div>
+          </div>
+          <div id="emptyState" class="empty-inline hidden">
+            <h3 data-i18n="empty_title">No epoch metrics recorded yet</h3>
+            <p data-i18n="empty_desc">Start a training run writing results.csv into the active run folder, or select a built-in Demo profile from the Run selector above.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-card" data-sec-card="kpis">
+        <div class="panel-head">
+          <div class="head-copy">
+            <h2 class="panel-title" data-i18n="sec_kpis">Model KPIs</h2>
+            <p class="panel-sub" data-i18n="sec_kpis_sub">Latest epoch validation metrics and train/validation generalization gap.</p>
+          </div>
+          <div class="sec-actions">
+            <button type="button" class="btn-collapse" data-sec="kpis" aria-controls="secBodyKpis" aria-expanded="true">
+              <span class="collapse-label">Collapse</span>
+            </button>
+          </div>
+        </div>
+        <div id="secBodyKpis" class="sec-body">
+          <div class="kpi-grid">
+            <article class="kpi-card">
+              <span class="kpi-label">mAP@0.5</span>
+              <strong id="kpiMap50" class="kpi-val mono">-</strong>
+              <span id="kpiMap50Sub" class="kpi-sub">-</span>
+            </article>
+            <article class="kpi-card">
+              <span class="kpi-label">mAP@0.5:0.95</span>
+              <strong id="kpiMap95" class="kpi-val mono">-</strong>
+              <span id="kpiMap95Sub" class="kpi-sub">-</span>
+            </article>
+            <article class="kpi-card">
+              <span class="kpi-label" data-i18n="kpi_f1_label">Val F1</span>
+              <strong id="kpiF1" class="kpi-val mono">-</strong>
+              <span id="kpiF1Sub" class="kpi-sub">P: - | R: -</span>
+            </article>
+            <article class="kpi-card">
+              <span class="kpi-label" data-i18n="kpi_loss_label">Total Loss (Train / Val)</span>
+              <strong id="kpiLoss" class="kpi-val kpi-val-compact mono">-</strong>
+              <span id="kpiLossSub" class="kpi-sub">-</span>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-card" data-sec-card="charts">
+        <div class="panel-head">
+          <div class="head-copy">
+            <h2 class="panel-title" data-i18n="sec_charts">Training Curves</h2>
+            <p class="panel-sub" data-i18n="sec_charts_sub">Hover, tap, or focus a chart and press ArrowLeft / ArrowRight / Escape to inspect epochs.</p>
+          </div>
+          <div class="sec-actions">
+            <button id="btnLossDetail" type="button" class="btn btn-sm" aria-pressed="false" data-i18n="btn_loss_components">Show Components</button>
+            <button type="button" class="btn-collapse" data-sec="charts" aria-controls="secBodyCharts" aria-expanded="true">
+              <span class="collapse-label">Collapse</span>
+            </button>
+          </div>
+        </div>
+        <div id="secBodyCharts" class="sec-body">
+          <div class="charts-grid">
+            <div class="subpanel">
+              <div class="subpanel-head">
+                <h3 class="subpanel-title" data-i18n="chart_loss_title">Are train and validation losses converging?</h3>
+                <p id="lossSub" class="panel-sub">-</p>
+              </div>
+              <div id="lossLegend" class="legend-row"></div>
+              <div class="svg-wrap">
+                <svg id="chartLoss" class="chart-svg" viewBox="0 0 640 320" role="img" tabindex="0" aria-label="Training and validation loss per epoch"></svg>
+                <div id="tooltipLoss" class="chart-tooltip mono hidden" role="tooltip"></div>
+              </div>
+            </div>
+
+            <div class="subpanel">
+              <div class="subpanel-head">
+                <h3 class="subpanel-title" data-i18n="chart_metrics_title">How are validation detection metrics progressing?</h3>
+                <p class="panel-sub" data-i18n="chart_metrics_sub">mAP@0.5, mAP@0.5:0.95, F1, Precision, Recall (0% to 100%)</p>
+              </div>
+              <div id="metricsLegend" class="legend-row"></div>
+              <div class="svg-wrap">
+                <svg id="chartMetrics" class="chart-svg" viewBox="0 0 640 320" role="img" tabindex="0" aria-label="Validation mAP, F1, Precision, and Recall per epoch"></svg>
+                <div id="tooltipMetrics" class="chart-tooltip mono hidden" role="tooltip"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-card" data-sec-card="telemetry">
+        <div class="panel-head">
+          <div class="head-copy">
+            <h2 class="panel-title" data-i18n="sec_telemetry">Host Telemetry</h2>
+            <p class="panel-sub" data-i18n="sec_telemetry_sub">Select any card to inspect the 120-sample historical line chart.</p>
+          </div>
+          <div class="sec-actions">
+            <button type="button" class="btn-collapse" data-sec="telemetry" aria-controls="secBodyTelemetry" aria-expanded="true">
+              <span class="collapse-label">Collapse</span>
+            </button>
+          </div>
+        </div>
+        <div id="secBodyTelemetry" class="sec-body">
+          <div class="sys-grid">
+            <button type="button" class="sys-card" data-tel-metric="cpu" aria-expanded="false" aria-controls="telemetryChartDrawer">
+              <span class="sys-head">
+                <span class="kpi-label" data-i18n="tel_cpu">CPU</span>
+                <span class="sys-action-tag" data-i18n="tel_history_tag">History</span>
+              </span>
+              <strong id="sysCpuVal" class="sys-val mono">-</strong>
+              <span class="sys-bar-track" aria-hidden="true"><span id="sysCpuFill" class="sys-bar-fill"></span></span>
+              <span id="sysCpuSub" class="kpi-sub">-</span>
+            </button>
+
+            <button type="button" class="sys-card" data-tel-metric="gpu" aria-expanded="false" aria-controls="telemetryChartDrawer">
+              <span class="sys-head">
+                <span class="kpi-label" data-i18n="tel_gpu">GPU / Accelerator</span>
+                <span class="sys-action-tag" data-i18n="tel_history_tag">History</span>
+              </span>
+              <strong id="sysGpuVal" class="sys-val mono">-</strong>
+              <span class="sys-bar-track" aria-hidden="true"><span id="sysGpuFill" class="sys-bar-fill"></span></span>
+              <span id="sysGpuSub" class="kpi-sub">-</span>
+            </button>
+
+            <button type="button" class="sys-card" data-tel-metric="ram" aria-expanded="false" aria-controls="telemetryChartDrawer">
+              <span class="sys-head">
+                <span class="kpi-label" data-i18n="tel_ram">RAM</span>
+                <span class="sys-action-tag" data-i18n="tel_history_tag">History</span>
+              </span>
+              <strong id="sysRamVal" class="sys-val mono">-</strong>
+              <span class="sys-bar-track" aria-hidden="true"><span id="sysRamFill" class="sys-bar-fill"></span></span>
+              <span id="sysRamSub" class="kpi-sub">-</span>
+            </button>
+
+            <button type="button" class="sys-card" data-tel-metric="disk" aria-expanded="false" aria-controls="telemetryChartDrawer">
+              <span class="sys-head">
+                <span class="kpi-label" data-i18n="tel_disk">Storage</span>
+                <span class="sys-action-tag" data-i18n="tel_history_tag">History</span>
+              </span>
+              <strong id="sysDiskVal" class="sys-val mono">-</strong>
+              <span class="sys-bar-track" aria-hidden="true"><span id="sysDiskFill" class="sys-bar-fill"></span></span>
+              <span id="sysDiskSub" class="kpi-sub">-</span>
+            </button>
+          </div>
+
+          <div id="telemetryChartDrawer" class="tel-drawer hidden">
+            <div class="panel-head">
+              <div class="head-copy">
+                <h3 id="telChartTitle" class="subpanel-title">-</h3>
+                <p id="telChartSub" class="panel-sub">-</p>
+              </div>
+              <div class="sec-actions">
+                <div class="seg-group" role="group" aria-label="Telemetry series">
+                  <button type="button" class="seg-btn" data-tel-tab="cpu" aria-pressed="false">CPU</button>
+                  <button type="button" class="seg-btn" data-tel-tab="gpu" aria-pressed="false">GPU</button>
+                  <button type="button" class="seg-btn" data-tel-tab="ram" aria-pressed="false">RAM</button>
+                  <button type="button" class="seg-btn" data-tel-tab="disk" aria-pressed="false" data-i18n="tel_disk">Storage</button>
+                </div>
+                <button id="btnCloseTelChart" type="button" class="btn btn-sm" data-i18n="btn_close">Close</button>
+              </div>
+            </div>
+            <div id="telChartLegend" class="legend-row"></div>
+            <div id="telCanvasWrap" class="canvas-wrap">
+              <canvas id="canvasTelemetry" class="tel-canvas" tabindex="0" role="img" aria-label="Historical host telemetry chart"></canvas>
+              <div id="tooltipTelemetry" class="chart-tooltip mono hidden" role="tooltip"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-card" data-sec-card="mcu">
+        <div class="panel-head">
+          <div class="head-copy">
+            <div class="title-inline">
+              <h2 class="panel-title" data-i18n="sec_mcu">Multi-MCU Target Estimator</h2>
+              <span id="mcuSourceBadge" class="status-badge">analytical</span>
+            </div>
+            <p id="mcuSub" class="panel-sub">-</p>
+          </div>
+          <div class="sec-actions">
+            <button type="button" class="btn-collapse" data-sec="mcu" aria-controls="secBodyMcu" aria-expanded="true">
+              <span class="collapse-label">Collapse</span>
+            </button>
+          </div>
+        </div>
+        <div id="secBodyMcu" class="sec-body">
+          <div class="mcu-compare-grid">
+            <article class="mcu-profile-card">
+              <div class="mcu-card-head">
+                <div>
+                  <h3 class="subpanel-title" data-i18n="mcu_int8_title">Quantized (int8)</h3>
+                  <p class="panel-sub" data-i18n="mcu_int8_sub">Primary deployment target estimate</p>
+                </div>
+                <span id="mcuInt8Verdict" class="status-badge">-</span>
+              </div>
+              <dl class="mcu-kv">
+                <div class="mcu-kv-row">
+                  <dt data-i18n="mcu_latency">Inferencing Time (NN + DSP)</dt>
+                  <dd id="mcuInt8Latency" class="mono">-</dd>
+                </div>
+                <div class="mcu-kv-row">
+                  <dt id="mcuInt8LatencyBreak" class="muted-detail">-</dt>
+                  <dd></dd>
+                </div>
+                <div class="mcu-budget-block">
+                  <div class="mcu-budget-head">
+                    <span data-i18n="mcu_ram">Peak RAM vs Budget</span>
+                    <strong id="mcuInt8Ram" class="mono">-</strong>
+                  </div>
+                  <div class="sys-bar-track" aria-hidden="true"><span id="mcuInt8RamFill" class="sys-bar-fill"></span></div>
+                  <span id="mcuInt8RamSub" class="panel-sub">-</span>
+                </div>
+                <div class="mcu-budget-block">
+                  <div class="mcu-budget-head">
+                    <span data-i18n="mcu_rom">Flash / ROM vs Budget</span>
+                    <strong id="mcuInt8Rom" class="mono">-</strong>
+                  </div>
+                  <div class="sys-bar-track" aria-hidden="true"><span id="mcuInt8RomFill" class="sys-bar-fill"></span></div>
+                  <span id="mcuInt8RomSub" class="panel-sub">-</span>
+                </div>
+              </dl>
+            </article>
+
+            <article class="mcu-profile-card">
+              <div class="mcu-card-head">
+                <div>
+                  <h3 class="subpanel-title" data-i18n="mcu_fp32_title">Unoptimized (float32)</h3>
+                  <p class="panel-sub" data-i18n="mcu_fp32_sub">Reference unquantized footprint</p>
+                </div>
+                <span id="mcuFp32Verdict" class="status-badge">-</span>
+              </div>
+              <dl class="mcu-kv">
+                <div class="mcu-kv-row">
+                  <dt data-i18n="mcu_latency">Inferencing Time (NN + DSP)</dt>
+                  <dd id="mcuFp32Latency" class="mono">-</dd>
+                </div>
+                <div class="mcu-kv-row">
+                  <dt id="mcuFp32LatencyBreak" class="muted-detail">-</dt>
+                  <dd></dd>
+                </div>
+                <div class="mcu-budget-block">
+                  <div class="mcu-budget-head">
+                    <span data-i18n="mcu_ram">Peak RAM vs Budget</span>
+                    <strong id="mcuFp32Ram" class="mono">-</strong>
+                  </div>
+                  <div class="sys-bar-track" aria-hidden="true"><span id="mcuFp32RamFill" class="sys-bar-fill"></span></div>
+                  <span id="mcuFp32RamSub" class="panel-sub">-</span>
+                </div>
+                <div class="mcu-budget-block">
+                  <div class="mcu-budget-head">
+                    <span data-i18n="mcu_rom">Flash / ROM vs Budget</span>
+                    <strong id="mcuFp32Rom" class="mono">-</strong>
+                  </div>
+                  <div class="sys-bar-track" aria-hidden="true"><span id="mcuFp32RomFill" class="sys-bar-fill"></span></div>
+                  <span id="mcuFp32RomSub" class="panel-sub">-</span>
+                </div>
+              </dl>
+            </article>
+          </div>
+          <div class="mcu-footer">
+            <span id="mcuModelStats" class="panel-sub mono">-</span>
+            <span id="mcuSourceNote" class="panel-sub">-</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-card" data-sec-card="table">
+        <div class="panel-head">
+          <div class="head-copy">
+            <h2 class="panel-title" data-i18n="sec_table">Epoch History</h2>
+            <p id="tableSub" class="panel-sub">-</p>
+          </div>
+          <div class="sec-actions">
+            <label class="ctrl-inline" for="selTableLimit">
+              <span class="sr-only" data-i18n="table_rows_label">Rows shown</span>
+              <select id="selTableLimit" class="ctrl-select" aria-label="Rows shown">
+                <option value="10">10 rows</option>
+                <option value="25">25 rows</option>
+                <option value="50">50 rows</option>
+                <option value="all">All</option>
+              </select>
+            </label>
+            <button id="btnSortOrder" type="button" class="btn btn-sm" aria-pressed="false" data-i18n="btn_sort_asc">Sort Ascending</button>
+            <button type="button" class="btn-collapse" data-sec="table" aria-controls="secBodyTable" aria-expanded="true">
+              <span class="collapse-label">Collapse</span>
+            </button>
+          </div>
+        </div>
+        <div id="secBodyTable" class="sec-body">
+          <div class="table-wrap">
+            <table class="epoch-table">
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="col_epoch">Epoch</th>
+                  <th scope="col" data-i18n="col_train_loss">Train Loss</th>
+                  <th scope="col" data-i18n="col_val_loss">Val Loss</th>
+                  <th scope="col" data-i18n="col_precision">Precision</th>
+                  <th scope="col" data-i18n="col_recall">Recall</th>
+                  <th scope="col">F1</th>
+                  <th scope="col">mAP@0.5</th>
+                  <th scope="col">mAP@0.5:0.95</th>
+                </tr>
+              </thead>
+              <tbody id="epochTableBody">
+                <tr>
+                  <td colspan="8" class="table-empty" data-i18n="table_empty">No epoch rows available.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-card" data-sec-card="artifacts">
+        <div class="panel-head">
+          <div class="head-copy">
+            <h2 class="panel-title" data-i18n="sec_artifacts">Artifacts Preview</h2>
+            <p id="artifactsSub" class="panel-sub">-</p>
+          </div>
+          <div class="sec-actions">
+            <button type="button" class="btn-collapse" data-sec="artifacts" aria-controls="secBodyArtifacts" aria-expanded="true">
+              <span class="collapse-label">Collapse</span>
+            </button>
+          </div>
+        </div>
+        <div id="secBodyArtifacts" class="sec-body">
+          <div id="artifactsEmpty" class="empty-inline">
+            <p data-i18n="artifacts_empty">No whitelisted evaluation images found in the active run folder yet. Demo profiles run without disk image artifacts.</p>
+          </div>
+          <div id="artifactGrid" class="artifact-grid hidden"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

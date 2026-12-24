@@ -1,0 +1,40 @@
+# Hyperparameters for low-resolution YOLOv5 training aimed at microcontrollers.
+#
+# Use with: python train.py --hyp configs/hyp_lowres.yaml --img 96 ...
+#
+# At 96x96 to 160x160 inputs a small object covers only a few pixels, so the
+# YOLOv5 defaults (mosaic=1.0, scale=0.5) shrink targets below the size the
+# stride-8 head can still match. This file keeps augmentation gentle:
+#   - mosaic, scale, translate are reduced so small objects stay visible
+#   - rotation, shear, perspective are off to avoid aliasing at tiny sizes
+#   - iou_t is lowered so coarse boxes still match anchors
+# Tune scale and mosaic first if your objects are larger or smaller than ~8 px.
+
+lr0: 0.01  # initial learning rate (SGD=1E-2)
+lrf: 0.01  # final Cosine/OneCycleLR factor (lr0 * lrf)
+momentum: 0.937  # SGD momentum
+weight_decay: 0.0005  # optimizer weight decay
+warmup_epochs: 3.0  # warmup epochs
+warmup_momentum: 0.8  # warmup initial momentum
+warmup_bias_lr: 0.1  # warmup initial bias lr
+box: 0.05  # box loss gain
+cls: 0.5  # cls loss gain
+cls_pw: 1.0  # cls BCELoss positive_weight
+obj: 1.0  # obj loss gain
+obj_pw: 1.0  # obj BCELoss positive_weight
+iou_t: 0.15  # lower IoU anchor-matching threshold for coarse low-res boxes
+anchor_t: 4.0  # anchor-multiple threshold
+fl_gamma: 0.0  # focal loss gamma
+hsv_h: 0.015  # HSV-Hue augmentation
+hsv_s: 0.6  # HSV-Saturation augmentation
+hsv_v: 0.35  # HSV-Value augmentation
+degrees: 0.0  # avoid rotation aliasing at low resolution
+translate: 0.05  # gentle translation (+/- fraction)
+scale: 0.15  # gentle scale (+/- gain) so small objects remain visible
+shear: 0.0  # shear (+/- deg)
+perspective: 0.0  # perspective (+/- fraction)
+flipud: 0.0  # flip up-down
+fliplr: 0.5  # horizontal flip
+mosaic: 0.2  # reduced mosaic (0.2 instead of 1.0)
+mixup: 0.0  # disabled mixup
+copy_paste: 0.0  # disabled copy-paste
