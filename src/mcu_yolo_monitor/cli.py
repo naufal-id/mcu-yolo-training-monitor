@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 from pathlib import Path
 import sys
 from typing import Sequence
@@ -31,6 +32,12 @@ def _build_server_parser() -> argparse.ArgumentParser:
         choices=("yolov5n", "yolov8n"),
         default="yolov5n",
         help="Synthetic replay profile (default: yolov5n).",
+    )
+    parser.add_argument(
+        "--demo-speed",
+        type=float,
+        default=1.0,
+        help="Synthetic replay speed multiplier, 0.25 to 20.0 (default: 1.0).",
     )
     parser.add_argument("--run-dir", type=Path, default=None, help="Path to a single YOLO run directory.")
     parser.add_argument("--runs-dir", type=Path, default=None, help="Directory scanned for multiple YOLO runs.")
@@ -123,6 +130,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.port < 1 or args.port > 65535:
         parser.error("--port must be between 1 and 65535")
+    if not (math.isfinite(args.demo_speed) and 0.25 <= args.demo_speed <= 20.0):
+        parser.error("--demo-speed must be between 0.25 and 20.0")
 
     extra_profiles: list[dict[str, object]] = []
     if args.profile_json is not None:
@@ -145,6 +154,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             target_id=args.target,
             demo=demo,
             demo_profile=args.demo_profile,
+            demo_speed=args.demo_speed,
             extra_profiles=extra_profiles,  # type: ignore[arg-type]
             allow_lan=args.allow_lan,
         )

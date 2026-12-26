@@ -13,7 +13,7 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from mcu_yolo_monitor import __version__, cli, mcu_estimator, parsers, telemetry
+from mcu_yolo_monitor import __version__, accelerators, cli, mcu_estimator, parsers, telemetry
 
 
 YOLOV5_CSV = (
@@ -38,6 +38,29 @@ YOLOV8_CSV = (
 
 
 class TestTelemetry(unittest.TestCase):
+    def test_version_is_v1_1_0(self) -> None:
+        self.assertEqual(__version__, "1.1.0")
+
+    def test_accelerators_module_and_telemetry_mock_compat(self) -> None:
+        self.assertIn("cuda", accelerators._BACKEND_LABELS)
+        self.assertEqual(accelerators._parse_float_field("42.5"), 42.5)
+        self.assertIsNone(accelerators._parse_float_field("[N/A]"))
+        self.assertIs(telemetry._parse_float_field, accelerators._parse_float_field)
+        self.assertIs(telemetry._probe_nvidia_smi, accelerators._probe_nvidia_smi)
+        self.assertIs(telemetry._probe_mps_hint, accelerators._probe_mps_hint)
+        self.assertIs(telemetry._probe_rocm_or_directml, accelerators._probe_rocm_or_directml)
+
+        fake_cuda = {
+            "available": True, "backend": "cuda", "name": "Mock GPU",
+            "util_pct": 50.0, "temp_c": 60.0, "vram_used_mb": 2048.0, "vram_total_mb": 8192.0,
+            "power_w": 75.0, "accelerators": ["CUDA"], "devices": [{"backend": "cuda", "name": "Mock GPU"}],
+        }
+        with mock.patch.object(telemetry, "_probe_nvidia_smi", return_value=fake_cuda):
+            gpu = telemetry.query_accelerator(ttl_s=0.0)
+        self.assertTrue(gpu["available"])
+        self.assertEqual(gpu["backend"], "cuda")
+        self.assertEqual(gpu["name"], "Mock GPU")
+
     def test_detect_os_and_runtimes(self) -> None:
         info = telemetry.detect_os()
         for key in ("name", "release", "version", "machine", "python_version"):
@@ -141,6 +164,46 @@ class TestMcuEstimator(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mcu_estimator.estimate_for_target("no-such-mcu")
 
+    def test_estimate_all_targets_and_custom_override(self) -> None:
+        all_est = mcu_estimator.estimate_all_targets(imgsz=96)
+        self.assertEqual(len(all_est), 6)
+        expected_ids = {"esp32-s3-n16r8", "esp32-cam", "stm32h7", "rp2040", "cortex-m55-u55", "rpi-zero2w"}
+        self.assertEqual({item["target_id"] for item in all_est}, expected_ids)
+        for item in all_est:
+            for key in ("target_id", "name", "family", "clock_mhz", "source", "budget_status", "int8", "float32"):
+                self.assertIn(key, item)
+            for key in (
+                "total_latency_ms", "nn_latency_ms", "dsp_latency_ms", "peak_ram_kb", "flash_kb",
+                "ram_budget_pct", "rom_budget_pct", "fits_internal_sram", "needs_psram", "budget_status",
+            ):
+                self.assertIn(key, item["int8"])
+            self.assertIn("total_latency_ms", item["float32"])
+            self.assertIn("budget_status", item["float32"])
+
+        override = {
+            "id": "esp32-s3-n16r8", "name": "ESP32-S3 Custom", "family": "Xtensa LX7",
+            "clock_mhz": 240, "sram_kb": 328.5, "psram_kb": 8192,
+            "ram_budget_kb": 4096, "rom_budget_kb": 4096,
+            "macs_per_ms_int8": 40000, "macs_per_ms_fp32": 10000, "dsp_ms_base": 12.0,
+        }
+        overridden = mcu_estimator.estimate_all_targets(imgsz=96, extra_profiles=[override])
+        self.assertEqual(len(overridden), 6)
+        by_id = {item["target_id"]: item for item in overridden}
+        self.assertEqual(by_id["esp32-s3-n16r8"]["name"], "ESP32-S3 Custom")
+        self.assertLess(
+            by_id["esp32-s3-n16r8"]["int8"]["nn_latency_ms"],
+            next(x for x in all_est if x["target_id"] == "esp32-s3-n16r8")["int8"]["nn_latency_ms"],
+        )
+
+    def test_load_custom_mcu_example_if_present(self) -> None:
+        example_path = Path(__file__).resolve().parents[1] / "configs" / "custom_mcu_example.json"
+        if not example_path.is_file():
+            self.skipTest("configs/custom_mcu_example.json not present yet")
+        prof = mcu_estimator.load_custom_profile(example_path)
+        est = mcu_estimator.estimate_for_target(prof["id"], imgsz=96, extra_profiles=[prof])
+        self.assertEqual(est["target_id"], prof["id"])
+        self.assertIn(est["budget_status"], ("PASS", "WARN", "EXCEEDS"))
+
 
 class TestParsers(unittest.TestCase):
     def test_parse_yolov5_and_yolov8_csv(self) -> None:
@@ -204,6 +267,45 @@ class TestParsers(unittest.TestCase):
 
         sim8 = parsers.DemoRunSimulator(profile="yolov8n", target_epochs=4, seconds_per_epoch=1.0, clock=lambda: 0.0)
         self.assertEqual(sim8.snapshot()["arch"], "yolov8_v11")
+
+    def test_demo_simulator_speed_jump_and_restart(self) -> None:
+        t = [0.0]
+        sim = parsers.DemoRunSimulator(
+            profile="yolov5n", target_epochs=20, seconds_per_epoch=2.0,
+            clock=lambda: t[0], speed_multiplier=99.0,
+        )
+        self.assertEqual(sim.speed_multiplier, 20.0)
+        self.assertEqual(sim.set_speed(0.05), 0.25)
+        self.assertEqual(sim.set_speed(50.0), 20.0)
+        self.assertEqual(sim.set_speed(2.0), 2.0)
+
+        t[0] = 3.0  # 3 * 2.0 = 6.0s elapsed -> epoch 1 + 3 = 4
+        s_before = sim.snapshot()
+        self.assertEqual(s_before["elapsed_s"], 6.0)
+        self.assertEqual(s_before["epochs_done"], 4)
+
+        # Changing speed must not jump elapsed progress backward or forward.
+        self.assertEqual(sim.set_speed(5.0), 5.0)
+        s_same = sim.snapshot()
+        self.assertEqual(s_same["elapsed_s"], 6.0)
+        self.assertEqual(s_same["epochs_done"], 4)
+
+        t[0] = 4.0  # 6.0 + 1.0 * 5.0 = 11.0s -> epoch 1 + 5 = 6
+        s_after = sim.snapshot()
+        self.assertEqual(s_after["elapsed_s"], 11.0)
+        self.assertEqual(s_after["epochs_done"], 6)
+
+        sim.jump_to_end()
+        s_end = sim.snapshot()
+        self.assertEqual(s_end["state"], "completed")
+        self.assertEqual(s_end["epochs_done"], 20)
+
+        sim.restart()
+        self.assertEqual(sim.speed_multiplier, 5.0)
+        s_reset = sim.snapshot()
+        self.assertEqual(s_reset["state"], "running")
+        self.assertEqual(s_reset["elapsed_s"], 0.0)
+        self.assertEqual(s_reset["epochs_done"], 1)
 
 
 class TestCli(unittest.TestCase):

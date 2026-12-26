@@ -39,12 +39,14 @@ flowchart LR
 
 | Module | Responsibility |
 |--------|----------------|
-| `cli.py` | CLI dispatch for the live server flags (`--demo`, `--run-dir`, `--runs-dir`, `--epochs`, `--target`, `--profile-json`, `--host`, `--port`, `--allow-lan`, `--no-open`) plus subcommands `doctor`, `patch-onnx`, `profile-onnx`, and `make-calib`. |
+| `cli.py` | CLI dispatch for the live server flags (`--demo`, `--demo-speed`, `--run-dir`, `--runs-dir`, `--epochs`, `--target`, `--profile-json`, `--host`, `--port`, `--allow-lan`, `--no-open`) plus subcommands `doctor`, `patch-onnx`, `profile-onnx`, and `make-calib`. |
 | `parsers.py` | BOM-safe `results.csv` parser for YOLOv5 and Ultralytics YOLOv8/v11, finite-number sanitization, `status.json`/`opt.yaml`/`args.yaml` metadata loading, opaque `run_id` run discovery (`discover_runs`, `resolve_run_id`), `ARTIFACT_WHITELIST`, and `DemoRunSimulator`. |
-| `telemetry.py` | Cross-OS host inspection (`detect_os`, `detect_runtimes`, `query_host_system`, `query_accelerator`), thread-safe 120-point `TelemetryHistory` ring buffer, and `build_environment()` builder. Uses `psutil` and `nvidia-smi` when present, with stdlib fallbacks. |
+| `accelerators.py` | Cross-OS GPU/accelerator probing (`CUDA` via `nvidia-smi`, Apple `MPS`, `ROCm`, `DirectML`, CPU fallback) decoupled from host telemetry collection. |
+| `telemetry.py` | Cross-OS host inspection (`detect_os`, `detect_runtimes`, `query_host_system`, `query_accelerator`), thread-safe 120-point `TelemetryHistory` ring buffer, and `build_environment()` builder. Uses `psutil` and `accelerators.py` when present, with stdlib fallbacks. |
 | `mcu_estimator.py` | 6 built-in MCU/edge profiles (`esp32-s3-n16r8`, `esp32-cam`, `stm32h7`, `rp2040`, `cortex-m55-u55`, `rpi-zero2w`), custom JSON profile loader (`load_custom_profile`), and `estimate_for_target()` for `int8` and `float32` latency, RAM, Flash, and budget verdict (`PASS`, `WARN`, `EXCEEDS`). |
-| `server.py` | Loopback-first `ThreadingHTTPServer` serving strictly whitelisted static assets and training artifacts, REST endpoints, optional Pillow 2-panel chart PNG, and hardened HTTP guards. |
-| `web/` | Static `index.html`, `styles.css`, and `app.js` with embedded `EN`/`ID` dictionary, Light/Dark theme, 4-column Environment Strip, interactive SVG charts, telemetry drawer, MCU estimator cards, epoch table, and artifact gallery. |
+| `chart_export.py` | Pure-stdlib CSV/Markdown export builders and optional Pillow 2-panel loss and mAP/F1 PNG chart renderer. |
+| `server.py` | Loopback-first `ThreadingHTTPServer` serving strictly whitelisted static assets and training artifacts, REST endpoints, CSV/Markdown exports, optional Pillow PNG chart, demo replay controls, and hardened HTTP guards. |
+| `web/` | Static `index.html`, `styles.css`, `i18n.js` (bilingual `EN`/`ID` dictionary and per-section `?` explainer copy), `charts.js` (SVG curves, baseline dashed overlay, and telemetry chart renderers), and `app.js` (state, onboarding guide, banners, Compare All MCU Targets matrix, epoch table, and artifact gallery). |
 | `tools/onnx_norm01.py` | Optional-dependency ONNX helpers (`[onnx]`/`[charts]`): `patch_yolov5_inhead_norm01`, `profile_onnx`, and `build_calibration_npy`, plus CLI handlers `run_patch_cli`, `run_profile_cli`, and `run_calib_cli`. |
 
 ## HTTP API Contract
@@ -52,12 +54,16 @@ flowchart LR
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/` | Serves `web/index.html`. |
-| `GET` | `/static/styles.css`, `/static/app.js` | Serves strictly whitelisted static files with `.resolve()` parent checks. |
-| `GET` | `/api/metrics` | Returns `environment`, `run`, `status`, `epochs`, `best`, `latest`, `system`, `gpu`, `telemetry_history`, `mcu_estimate`, `mcu_profiles`, `artifacts`, `demo_mode`, and `runtimes`. |
+| `GET` | `/static/styles.css`, `/static/i18n.js`, `/static/charts.js`, `/static/app.js` | Serves strictly whitelisted static files with `.resolve()` parent checks. |
+| `GET` | `/api/metrics` | Returns `environment`, `run`, `status`, `epochs`, `best`, `latest`, `system`, `gpu`, `telemetry_history`, `mcu_estimate`, `mcu_profiles`, `mcu_comparison`, `artifacts`, `demo_mode`, `demo_speed`, `allow_lan`, and `runtimes`. |
 | `GET` | `/api/system` | Live OS, hardware, accelerator, runtime flags, and storage summary. |
 | `GET` | `/api/runs` | Returns `{runs, active_run_id, demo_mode}`. Server strips raw filesystem paths before sending to clients. |
+| `GET` | `/api/compare?run_id=...` | Returns parsed epoch series and summary metrics for an opaque `run_id` to power the Baseline Run dashed overlay on training curves. |
+| `GET` | `/api/export.csv` | Downloads active run epoch metrics as a pure-stdlib CSV file. |
+| `GET` | `/api/report.md` | Downloads an active run summary and MCU budget report as a pure-stdlib Markdown file. |
 | `POST` | `/api/run/select` | Accepts `{demo: true, profile: "yolov5n" | "yolov8n"}` or `{run_id: "<opaque_id>"}`. Rejects arbitrary filesystem paths. |
 | `POST` | `/api/target/select` | Accepts `{target_id: "<profile_id>"}`. Returns `400` for unknown IDs. |
+| `POST` | `/api/demo/control` | Controls demo replay (`restart`, `speed` `1`/`3`, `jump_end`) when demo mode is active. |
 | `GET` | `/api/chart.png` | 2-panel loss and mAP/F1 PNG chart when Pillow is installed; clean JSON `501` otherwise. |
 | `GET` | `/artifacts/<name>` | Serves whitelisted run images (`results.png`, `confusion_matrix.png`, `F1_curve.png`, `PR_curve.png`, etc.) from the active `run_dir` only. |
 

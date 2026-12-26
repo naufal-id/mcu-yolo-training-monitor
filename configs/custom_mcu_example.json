@@ -1,0 +1,14 @@
+{
+  "id": "stm32n6-custom",
+  "name": "STM32N6 (Cortex-M55 + NPU Example)",
+  "family": "Cortex-M55 + NPU",
+  "clock_mhz": 800,
+  "sram_kb": 4200,
+  "psram_kb": 0,
+  "ram_budget_kb": 3072,
+  "rom_budget_kb": 8192,
+  "macs_per_ms_int8": 600000,
+  "macs_per_ms_fp32": 90000,
+  "simd_note": "Example planning profile; replace with measured vendor throughput",
+  "dsp_ms_base": 4.0
+}

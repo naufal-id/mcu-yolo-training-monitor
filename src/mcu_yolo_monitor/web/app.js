@@ -1,269 +1,15 @@
 (function () {
   "use strict";
 
-  const SVG_NS = "http://www.w3.org/2000/svg";
+  const I18N_API = window.MTM_I18N;
+  const CHARTS = window.MTM_CHARTS;
+
   const THEME_KEY = "mtm_theme";
   const LANG_KEY = "mtm_lang";
   const COLLAPSE_KEY = "mtm_collapsed";
+  const ONBOARD_KEY = "mtm_onboard_seen";
   const POLL_MS = 1000;
   const FETCH_TIMEOUT_MS = 8000;
-
-  const I18N = {
-    en: {
-      skip_main: "Skip to dashboard",
-      app_title: "MCU YOLO Training Monitor",
-      status_connecting: "Connecting to local monitor server...",
-      label_run: "Run",
-      label_target: "MCU Target",
-      btn_pause: "Pause Polling",
-      btn_resume: "Resume Polling",
-      btn_refresh: "Refresh",
-      btn_png: "Export PNG",
-      btn_collapse_all: "Collapse All",
-      btn_expand_all: "Expand All",
-      btn_collapse: "Collapse",
-      btn_expand: "Expand",
-      btn_theme_dark: "Dark Mode",
-      btn_theme_light: "Light Mode",
-      btn_dismiss: "Dismiss",
-      btn_close: "Close",
-      btn_loss_components: "Show Components",
-      btn_loss_total: "Show Total Loss",
-      btn_sort_asc: "Sort Ascending",
-      btn_sort_desc: "Newest First",
-      env_model: "Model",
-      env_device: "Device",
-      env_os: "OS",
-      env_hardware: "Hardware",
-      err_prefix: "Error:",
-      sec_status: "Training Status",
-      sec_kpis: "Model KPIs",
-      sec_kpis_sub: "Latest epoch validation metrics and train/validation generalization gap.",
-      kpi_f1_label: "Val F1",
-      kpi_loss_label: "Total Loss (Train / Val)",
-      sec_charts: "Training Curves",
-      sec_charts_sub: "Hover, tap, or focus a chart and press ArrowLeft / ArrowRight / Escape to inspect epochs.",
-      chart_loss_title: "Are train and validation losses converging?",
-      chart_metrics_title: "How are validation detection metrics progressing?",
-      chart_metrics_sub: "mAP@0.5, mAP@0.5:0.95, F1, Precision, Recall (0% to 100%)",
-      loss_sub_total: "Total Loss: Train vs Validation",
-      loss_sub_detail: "Components: Box / Obj / Cls (plus DFL when present)",
-      sec_telemetry: "Host Telemetry",
-      sec_telemetry_sub: "Select any card to inspect the 120-sample historical line chart.",
-      tel_cpu: "CPU",
-      tel_gpu: "GPU / Accelerator",
-      tel_ram: "RAM",
-      tel_disk: "Storage",
-      tel_history_tag: "History",
-      tel_title_cpu: "Host CPU Utilization (%)",
-      tel_title_gpu: "Accelerator Telemetry (Util %, Temp C, VRAM %)",
-      tel_title_ram: "Host RAM Utilization (%)",
-      tel_title_disk: "Storage Utilization (%)",
-      tel_samples: "{n} samples stored (max 120)",
-      tel_waiting: "Collecting first telemetry samples...",
-      tel_unavail: "Unavailable on this host",
-      sec_mcu: "Multi-MCU Target Estimator",
-      mcu_int8_title: "Quantized (int8)",
-      mcu_int8_sub: "Primary deployment target estimate",
-      mcu_fp32_title: "Unoptimized (float32)",
-      mcu_fp32_sub: "Reference unquantized footprint",
-      mcu_latency: "Inferencing Time (NN + DSP)",
-      mcu_ram: "Peak RAM vs Budget",
-      mcu_rom: "Flash / ROM vs Budget",
-      sec_table: "Epoch History",
-      table_rows_label: "Rows shown",
-      table_all: "All",
-      table_rows_fmt: "{n} rows",
-      table_empty: "No epoch rows available.",
-      table_sub_fmt: "Showing {shown} of {total} epochs",
-      col_epoch: "Epoch",
-      col_train_loss: "Train Loss",
-      col_val_loss: "Val Loss",
-      col_precision: "Precision",
-      col_recall: "Recall",
-      sec_artifacts: "Artifacts Preview",
-      artifacts_empty: "No whitelisted evaluation images found in the active run folder yet. Demo profiles run without disk image artifacts.",
-      artifacts_count: "{n} image artifacts in active run",
-      empty_title: "No epoch metrics recorded yet",
-      empty_desc: "Start a training run writing results.csv into the active run folder, or select a built-in Demo profile from the Run selector above.",
-      state_waiting: "Waiting",
-      state_running: "Running",
-      state_completed: "Completed",
-      state_failed: "Failed",
-      badge_demo: "Demo",
-      best_prefix: "Best Ep {ep}: {val}",
-      best_empty: "Best: -",
-      gap_prefix: "Gap (Val - Train): ",
-      progress_fmt: "Epoch {done} / {tgt} ({pct}%)",
-      updated_fmt: "Updated: {time}",
-      elapsed_fmt: "Elapsed: {s}s",
-      chart_waiting: "Waiting for first epoch data...",
-      demo_v5: "Demo YOLOv5n (96x96)",
-      demo_v8: "Demo YOLOv8n (160x160)",
-      group_demo: "Demo Profiles",
-      group_runs: "Discovered Runs",
-      src_ei: "ei_profile (measured)",
-      src_onnx: "onnx_profile (structural)",
-      src_analytical: "analytical (baseline scaling)",
-      err_fetch: "Failed to fetch metrics ({reason})",
-      err_switch: "Switch request failed ({reason})",
-      err_timeout: "request timed out",
-      err_network: "network error",
-      png_unavailable: "PNG export unavailable: install Pillow (pip install -e \".[charts]\").",
-      png_failed: "PNG export failed ({reason}).",
-      png_saved: "Saved chart PNG snapshot.",
-      fits_sram: "Fits internal SRAM",
-      needs_psram: "Requires PSRAM ({kb} available)",
-      exceeds_ram: "Exceeds RAM budget",
-      fits_rom: "Fits Flash/ROM budget",
-      exceeds_rom: "Exceeds Flash/ROM budget",
-      verdict_pass: "PASS",
-      verdict_warn: "WARN",
-      verdict_exceeds: "EXCEEDS",
-      budget_pct: "Budget {budget}: {pct}%",
-      nn_dsp_fmt: "NN: {nn} ms + DSP: {dsp} ms",
-      disk_detail_fmt: "Free: {free} GB | Runs: {runs} MB | Out: {out} MB",
-      cpu_detail_fmt: "{cores} threads | {freq}",
-      ram_detail_fmt: "Used: {used} / {total} GB",
-      gpu_detail_fmt: "VRAM: {vu}/{vt} | Power: {pw}",
-      model_stats_fmt: "Input: {size} | Params: {params} | Conv MACs: {macs} | ONNX: {onnx}",
-      src_note_ei: "Source: measured ei_profile.json in run folder.",
-      src_note_onnx: "Source: onnx_profile.json structural counts scaled to target throughput.",
-      src_note_analytical: "Source: analytical scaling from baseline YOLOv5n MAC/activation model.",
-      best_tag: "{ep} (Best)",
-      no_runs_msg: "Monitoring {name} ({done} epochs)",
-      waiting_run_msg: "Waiting for first epoch in {name}",
-      switch_ok_run: "Switched active run to {name}.",
-      switch_ok_target: "Switched MCU target to {name}.",
-    },
-    id: {
-      skip_main: "Lompat ke dasbor",
-      app_title: "Monitor Pelatihan YOLO MCU",
-      status_connecting: "Menghubungkan ke server monitor lokal...",
-      label_run: "Run",
-      label_target: "Target MCU",
-      btn_pause: "Jeda Polling",
-      btn_resume: "Lanjut Polling",
-      btn_refresh: "Segarkan",
-      btn_png: "Unduh PNG",
-      btn_collapse_all: "Ringkas Semua",
-      btn_expand_all: "Buka Semua",
-      btn_collapse: "Ringkas",
-      btn_expand: "Buka",
-      btn_theme_dark: "Mode Gelap",
-      btn_theme_light: "Mode Terang",
-      btn_dismiss: "Tutup",
-      btn_close: "Tutup",
-      btn_loss_components: "Tampilkan Komponen",
-      btn_loss_total: "Tampilkan Total Loss",
-      btn_sort_asc: "Urutkan Naik",
-      btn_sort_desc: "Terbaru Dulu",
-      env_model: "Model",
-      env_device: "Perangkat",
-      env_os: "OS",
-      env_hardware: "Perangkat Keras",
-      err_prefix: "Galat:",
-      sec_status: "Status Pelatihan",
-      sec_kpis: "KPI Model",
-      sec_kpis_sub: "Metrik validasi epoch terbaru dan selisih generalisasi train/validasi.",
-      kpi_f1_label: "Val F1",
-      kpi_loss_label: "Total Loss (Train / Val)",
-      sec_charts: "Kurva Pelatihan",
-      sec_charts_sub: "Arahkan kursor, ketuk, atau fokus grafik lalu tekan ArrowLeft / ArrowRight / Escape.",
-      chart_loss_title: "Apakah loss train dan validasi konvergen?",
-      chart_metrics_title: "Bagaimana perkembangan metrik deteksi validasi?",
-      chart_metrics_sub: "mAP@0.5, mAP@0.5:0.95, F1, Precision, Recall (0% hingga 100%)",
-      loss_sub_total: "Total Loss: Train vs Validasi",
-      loss_sub_detail: "Komponen: Box / Obj / Cls (serta DFL jika tersedia)",
-      sec_telemetry: "Telemetri Host",
-      sec_telemetry_sub: "Pilih kartu mana saja untuk membuka grafik riwayat 120 sampel.",
-      tel_cpu: "CPU",
-      tel_gpu: "GPU / Akselerator",
-      tel_ram: "RAM",
-      tel_disk: "Penyimpanan",
-      tel_history_tag: "Riwayat",
-      tel_title_cpu: "Utilisasi CPU Host (%)",
-      tel_title_gpu: "Telemetri Akselerator (Util %, Suhu C, VRAM %)",
-      tel_title_ram: "Pemakaian RAM Host (%)",
-      tel_title_disk: "Pemakaian Penyimpanan (%)",
-      tel_samples: "{n} sampel tersimpan (maks. 120)",
-      tel_waiting: "Mengumpulkan sampel telemetri pertama...",
-      tel_unavail: "Tidak tersedia pada host ini",
-      sec_mcu: "Estimator Multi-MCU Target",
-      mcu_int8_title: "Quantized (int8)",
-      mcu_int8_sub: "Estimasi target deployment utama",
-      mcu_fp32_title: "Unoptimized (float32)",
-      mcu_fp32_sub: "Referensi tanpa kuantisasi",
-      mcu_latency: "Waktu Inferensi (NN + DSP)",
-      mcu_ram: "Puncak RAM vs Anggaran",
-      mcu_rom: "Flash / ROM vs Anggaran",
-      sec_table: "Riwayat Epoch",
-      table_rows_label: "Baris ditampilkan",
-      table_all: "Semua",
-      table_rows_fmt: "{n} baris",
-      table_empty: "Belum ada baris epoch.",
-      table_sub_fmt: "Menampilkan {shown} dari {total} epoch",
-      col_epoch: "Epoch",
-      col_train_loss: "Train Loss",
-      col_val_loss: "Val Loss",
-      col_precision: "Precision",
-      col_recall: "Recall",
-      sec_artifacts: "Pratinjau Artefak",
-      artifacts_empty: "Belum ada gambar evaluasi yang diizinkan di folder run aktif. Profil demo berjalan tanpa artefak gambar di disk.",
-      artifacts_count: "{n} artefak gambar di run aktif",
-      empty_title: "Belum ada metrik epoch tercatat",
-      empty_desc: "Mulai pelatihan yang menulis results.csv ke folder run aktif, atau pilih profil Demo bawaan di pemilih Run di atas.",
-      state_waiting: "Menunggu",
-      state_running: "Berjalan",
-      state_completed: "Selesai",
-      state_failed: "Gagal",
-      badge_demo: "Demo",
-      best_prefix: "Terbaik Ep {ep}: {val}",
-      best_empty: "Terbaik: -",
-      gap_prefix: "Gap (Val - Train): ",
-      progress_fmt: "Epoch {done} / {tgt} ({pct}%)",
-      updated_fmt: "Pembaruan: {time}",
-      elapsed_fmt: "Durasi: {s}s",
-      chart_waiting: "Menunggu data epoch pertama...",
-      demo_v5: "Demo YOLOv5n (96x96)",
-      demo_v8: "Demo YOLOv8n (160x160)",
-      group_demo: "Profil Demo",
-      group_runs: "Run Terdeteksi",
-      src_ei: "ei_profile (terukur)",
-      src_onnx: "onnx_profile (struktural)",
-      src_analytical: "analytical (skala dasar)",
-      err_fetch: "Gagal mengambil metrik ({reason})",
-      err_switch: "Gagal mengganti pilihan ({reason})",
-      err_timeout: "waktu tunggu habis",
-      err_network: "gangguan jaringan",
-      png_unavailable: "Ekspor PNG tidak tersedia: pasang Pillow (pip install -e \".[charts]\").",
-      png_failed: "Ekspor PNG gagal ({reason}).",
-      png_saved: "Tangkapan grafik PNG tersimpan.",
-      fits_sram: "Muat SRAM internal",
-      needs_psram: "Butuh PSRAM ({kb} tersedia)",
-      exceeds_ram: "Melebihi anggaran RAM",
-      fits_rom: "Muat anggaran Flash/ROM",
-      exceeds_rom: "Melebihi anggaran Flash/ROM",
-      verdict_pass: "PASS",
-      verdict_warn: "WARN",
-      verdict_exceeds: "EXCEEDS",
-      budget_pct: "Anggaran {budget}: {pct}%",
-      nn_dsp_fmt: "NN: {nn} ms + DSP: {dsp} ms",
-      disk_detail_fmt: "Kosong: {free} GB | Runs: {runs} MB | Out: {out} MB",
-      cpu_detail_fmt: "{cores} thread | {freq}",
-      ram_detail_fmt: "Terpakai: {used} / {total} GB",
-      gpu_detail_fmt: "VRAM: {vu}/{vt} | Daya: {pw}",
-      model_stats_fmt: "Input: {size} | Params: {params} | Conv MACs: {macs} | ONNX: {onnx}",
-      src_note_ei: "Sumber: ei_profile.json terukur pada folder run.",
-      src_note_onnx: "Sumber: hitungan struktural onnx_profile.json diskalakan ke target.",
-      src_note_analytical: "Sumber: estimasi analitik dasar dari model MAC/aktivasi YOLOv5n.",
-      best_tag: "{ep} (Terbaik)",
-      no_runs_msg: "Memantau {name} ({done} epoch)",
-      waiting_run_msg: "Menunggu epoch pertama di {name}",
-      switch_ok_run: "Run aktif diganti ke {name}.",
-      switch_ok_target: "Target MCU diganti ke {name}.",
-    },
-  };
 
   const state = {
     lang: "en",
@@ -274,10 +20,14 @@
     tableLimit: "10",
     activeTelMetric: null,
     telTipIdx: null,
+    compareRunId: "",
+    baselineEpochs: [],
     collapsed: {},
     lastData: null,
     lastRunsSig: "",
+    lastCompareSig: "",
     lastTargetsSig: "",
+    lastMatrixSig: "",
     lastLossSig: "",
     lastMetricsSig: "",
     lastTableSig: "",
@@ -285,132 +35,148 @@
     runsCache: [],
     timerId: null,
     inFlight: false,
+    pillowMissing: false,
+    lastFocusBeforeModal: null,
   };
 
+  function byId(id) {
+    return document.getElementById(id);
+  }
+
   const els = {
-    statusBadge: document.getElementById("statusBadge"),
-    statusSubtitle: document.getElementById("statusSubtitle"),
-    statusLive: document.getElementById("statusLive"),
-    selRun: document.getElementById("selRun"),
-    selTarget: document.getElementById("selTarget"),
-    btnPause: document.getElementById("btnPause"),
-    btnRefresh: document.getElementById("btnRefresh"),
-    btnDownloadPng: document.getElementById("btnDownloadPng"),
-    btnToggleAll: document.getElementById("btnToggleAll"),
-    btnLangEn: document.getElementById("btnLangEn"),
-    btnLangId: document.getElementById("btnLangId"),
-    btnTheme: document.getElementById("btnTheme"),
-    envModelVal: document.getElementById("envModelVal"),
-    envModelSub: document.getElementById("envModelSub"),
-    envDeviceVal: document.getElementById("envDeviceVal"),
-    envDeviceSub: document.getElementById("envDeviceSub"),
-    envOsVal: document.getElementById("envOsVal"),
-    envOsSub: document.getElementById("envOsSub"),
-    envHwVal: document.getElementById("envHwVal"),
-    envHwSub: document.getElementById("envHwSub"),
-    errorBanner: document.getElementById("errorBanner"),
-    errorDetail: document.getElementById("errorDetail"),
-    noticeBanner: document.getElementById("noticeBanner"),
-    noticeDetail: document.getElementById("noticeDetail"),
-    btnCloseNotice: document.getElementById("btnCloseNotice"),
-    progressPctBadge: document.getElementById("progressPctBadge"),
-    progressLabel: document.getElementById("progressLabel"),
-    progressStateText: document.getElementById("progressStateText"),
-    progressTiming: document.getElementById("progressTiming"),
-    progressBar: document.getElementById("progressBar"),
-    progressFill: document.getElementById("progressFill"),
-    emptyState: document.getElementById("emptyState"),
-    kpiMap50: document.getElementById("kpiMap50"),
-    kpiMap50Sub: document.getElementById("kpiMap50Sub"),
-    kpiMap95: document.getElementById("kpiMap95"),
-    kpiMap95Sub: document.getElementById("kpiMap95Sub"),
-    kpiF1: document.getElementById("kpiF1"),
-    kpiF1Sub: document.getElementById("kpiF1Sub"),
-    kpiLoss: document.getElementById("kpiLoss"),
-    kpiLossSub: document.getElementById("kpiLossSub"),
-    btnLossDetail: document.getElementById("btnLossDetail"),
-    lossSub: document.getElementById("lossSub"),
-    lossLegend: document.getElementById("lossLegend"),
-    metricsLegend: document.getElementById("metricsLegend"),
-    chartLoss: document.getElementById("chartLoss"),
-    chartMetrics: document.getElementById("chartMetrics"),
-    tooltipLoss: document.getElementById("tooltipLoss"),
-    tooltipMetrics: document.getElementById("tooltipMetrics"),
-    sysCpuVal: document.getElementById("sysCpuVal"),
-    sysCpuFill: document.getElementById("sysCpuFill"),
-    sysCpuSub: document.getElementById("sysCpuSub"),
-    sysGpuVal: document.getElementById("sysGpuVal"),
-    sysGpuFill: document.getElementById("sysGpuFill"),
-    sysGpuSub: document.getElementById("sysGpuSub"),
-    sysRamVal: document.getElementById("sysRamVal"),
-    sysRamFill: document.getElementById("sysRamFill"),
-    sysRamSub: document.getElementById("sysRamSub"),
-    sysDiskVal: document.getElementById("sysDiskVal"),
-    sysDiskFill: document.getElementById("sysDiskFill"),
-    sysDiskSub: document.getElementById("sysDiskSub"),
-    telemetryChartDrawer: document.getElementById("telemetryChartDrawer"),
-    telChartTitle: document.getElementById("telChartTitle"),
-    telChartSub: document.getElementById("telChartSub"),
-    telChartLegend: document.getElementById("telChartLegend"),
-    telCanvasWrap: document.getElementById("telCanvasWrap"),
-    canvasTelemetry: document.getElementById("canvasTelemetry"),
-    tooltipTelemetry: document.getElementById("tooltipTelemetry"),
-    btnCloseTelChart: document.getElementById("btnCloseTelChart"),
-    mcuSourceBadge: document.getElementById("mcuSourceBadge"),
-    mcuSub: document.getElementById("mcuSub"),
-    mcuInt8Verdict: document.getElementById("mcuInt8Verdict"),
-    mcuInt8Latency: document.getElementById("mcuInt8Latency"),
-    mcuInt8LatencyBreak: document.getElementById("mcuInt8LatencyBreak"),
-    mcuInt8Ram: document.getElementById("mcuInt8Ram"),
-    mcuInt8RamFill: document.getElementById("mcuInt8RamFill"),
-    mcuInt8RamSub: document.getElementById("mcuInt8RamSub"),
-    mcuInt8Rom: document.getElementById("mcuInt8Rom"),
-    mcuInt8RomFill: document.getElementById("mcuInt8RomFill"),
-    mcuInt8RomSub: document.getElementById("mcuInt8RomSub"),
-    mcuFp32Verdict: document.getElementById("mcuFp32Verdict"),
-    mcuFp32Latency: document.getElementById("mcuFp32Latency"),
-    mcuFp32LatencyBreak: document.getElementById("mcuFp32LatencyBreak"),
-    mcuFp32Ram: document.getElementById("mcuFp32Ram"),
-    mcuFp32RamFill: document.getElementById("mcuFp32RamFill"),
-    mcuFp32RamSub: document.getElementById("mcuFp32RamSub"),
-    mcuFp32Rom: document.getElementById("mcuFp32Rom"),
-    mcuFp32RomFill: document.getElementById("mcuFp32RomFill"),
-    mcuFp32RomSub: document.getElementById("mcuFp32RomSub"),
-    mcuModelStats: document.getElementById("mcuModelStats"),
-    mcuSourceNote: document.getElementById("mcuSourceNote"),
-    tableSub: document.getElementById("tableSub"),
-    selTableLimit: document.getElementById("selTableLimit"),
-    btnSortOrder: document.getElementById("btnSortOrder"),
-    epochTableBody: document.getElementById("epochTableBody"),
-    artifactsSub: document.getElementById("artifactsSub"),
-    artifactsEmpty: document.getElementById("artifactsEmpty"),
-    artifactGrid: document.getElementById("artifactGrid"),
+    statusBadge: byId("statusBadge"),
+    statusSubtitle: byId("statusSubtitle"),
+    statusLive: byId("statusLive"),
+    selRun: byId("selRun"),
+    selTarget: byId("selTarget"),
+    selCompareRun: byId("selCompareRun"),
+    btnGuide: byId("btnGuide"),
+    btnPause: byId("btnPause"),
+    lblPause: byId("lblPause"),
+    btnRefresh: byId("btnRefresh"),
+    btnExportCsv: byId("btnExportCsv"),
+    btnExportReport: byId("btnExportReport"),
+    btnDownloadPng: byId("btnDownloadPng"),
+    btnToggleAll: byId("btnToggleAll"),
+    lblToggleAll: byId("lblToggleAll"),
+    btnLangEn: byId("btnLangEn"),
+    btnLangId: byId("btnLangId"),
+    btnTheme: byId("btnTheme"),
+    lblTheme: byId("lblTheme"),
+    icoThemeMoon: byId("icoThemeMoon"),
+    icoThemeSun: byId("icoThemeSun"),
+    envModelVal: byId("envModelVal"),
+    envModelSub: byId("envModelSub"),
+    envDeviceVal: byId("envDeviceVal"),
+    envDeviceSub: byId("envDeviceSub"),
+    envOsVal: byId("envOsVal"),
+    envOsSub: byId("envOsSub"),
+    envHwVal: byId("envHwVal"),
+    envHwSub: byId("envHwSub"),
+    errorBanner: byId("errorBanner"),
+    errorDetail: byId("errorDetail"),
+    noticeBanner: byId("noticeBanner"),
+    noticeDetail: byId("noticeDetail"),
+    btnCloseNotice: byId("btnCloseNotice"),
+    demoBanner: byId("demoBanner"),
+    demoBannerDesc: byId("demoBannerDesc"),
+    btnDemoRestart: byId("btnDemoRestart"),
+    btnDemoSpeed1x: byId("btnDemoSpeed1x"),
+    btnDemoSpeed3x: byId("btnDemoSpeed3x"),
+    btnDemoFinish: byId("btnDemoFinish"),
+    lanBanner: byId("lanBanner"),
+    progressPctBadge: byId("progressPctBadge"),
+    progressLabel: byId("progressLabel"),
+    progressStateText: byId("progressStateText"),
+    progressTiming: byId("progressTiming"),
+    progressBar: byId("progressBar"),
+    progressFill: byId("progressFill"),
+    emptyState: byId("emptyState"),
+    kpiMap50: byId("kpiMap50"),
+    kpiMap50Sub: byId("kpiMap50Sub"),
+    kpiMap95: byId("kpiMap95"),
+    kpiMap95Sub: byId("kpiMap95Sub"),
+    kpiF1: byId("kpiF1"),
+    kpiF1Sub: byId("kpiF1Sub"),
+    kpiLoss: byId("kpiLoss"),
+    kpiLossSub: byId("kpiLossSub"),
+    btnLossDetail: byId("btnLossDetail"),
+    lossSub: byId("lossSub"),
+    lossLegend: byId("lossLegend"),
+    metricsLegend: byId("metricsLegend"),
+    chartLoss: byId("chartLoss"),
+    chartMetrics: byId("chartMetrics"),
+    tooltipLoss: byId("tooltipLoss"),
+    tooltipMetrics: byId("tooltipMetrics"),
+    runtimeHintPsutil: byId("runtimeHintPsutil"),
+    sysCpuVal: byId("sysCpuVal"),
+    sysCpuFill: byId("sysCpuFill"),
+    sysCpuSub: byId("sysCpuSub"),
+    sysGpuVal: byId("sysGpuVal"),
+    sysGpuFill: byId("sysGpuFill"),
+    sysGpuSub: byId("sysGpuSub"),
+    sysRamVal: byId("sysRamVal"),
+    sysRamFill: byId("sysRamFill"),
+    sysRamSub: byId("sysRamSub"),
+    sysDiskVal: byId("sysDiskVal"),
+    sysDiskFill: byId("sysDiskFill"),
+    sysDiskSub: byId("sysDiskSub"),
+    telemetryChartDrawer: byId("telemetryChartDrawer"),
+    telChartTitle: byId("telChartTitle"),
+    telChartSub: byId("telChartSub"),
+    telChartLegend: byId("telChartLegend"),
+    telCanvasWrap: byId("telCanvasWrap"),
+    canvasTelemetry: byId("canvasTelemetry"),
+    tooltipTelemetry: byId("tooltipTelemetry"),
+    btnCloseTelChart: byId("btnCloseTelChart"),
+    mcuSourceBadge: byId("mcuSourceBadge"),
+    mcuSub: byId("mcuSub"),
+    mcuAnalyticalNote: byId("mcuAnalyticalNote"),
+    mcuInt8Verdict: byId("mcuInt8Verdict"),
+    mcuInt8Latency: byId("mcuInt8Latency"),
+    mcuInt8LatencyBreak: byId("mcuInt8LatencyBreak"),
+    mcuInt8Ram: byId("mcuInt8Ram"),
+    mcuInt8RamFill: byId("mcuInt8RamFill"),
+    mcuInt8RamSub: byId("mcuInt8RamSub"),
+    mcuInt8Rom: byId("mcuInt8Rom"),
+    mcuInt8RomFill: byId("mcuInt8RomFill"),
+    mcuInt8RomSub: byId("mcuInt8RomSub"),
+    mcuFp32Verdict: byId("mcuFp32Verdict"),
+    mcuFp32Latency: byId("mcuFp32Latency"),
+    mcuFp32LatencyBreak: byId("mcuFp32LatencyBreak"),
+    mcuFp32Ram: byId("mcuFp32Ram"),
+    mcuFp32RamFill: byId("mcuFp32RamFill"),
+    mcuFp32RamSub: byId("mcuFp32RamSub"),
+    mcuFp32Rom: byId("mcuFp32Rom"),
+    mcuFp32RomFill: byId("mcuFp32RomFill"),
+    mcuFp32RomSub: byId("mcuFp32RomSub"),
+    mcuMatrixBody: byId("mcuMatrixBody"),
+    mcuModelStats: byId("mcuModelStats"),
+    mcuSourceNote: byId("mcuSourceNote"),
+    tableSub: byId("tableSub"),
+    selTableLimit: byId("selTableLimit"),
+    btnSortOrder: byId("btnSortOrder"),
+    epochTableBody: byId("epochTableBody"),
+    artifactsSub: byId("artifactsSub"),
+    runtimeHintPillow: byId("runtimeHintPillow"),
+    artifactsEmpty: byId("artifactsEmpty"),
+    artifactGrid: byId("artifactGrid"),
+    onboardModal: byId("onboardModal"),
+    btnOnboardClose: byId("btnOnboardClose"),
+    btnOnboardStart: byId("btnOnboardStart"),
+    chkOnboardHide: byId("chkOnboardHide"),
   };
 
   function t(key, vars) {
-    const dict = I18N[state.lang] || I18N.en;
-    let s = dict[key];
-    if (s === undefined) s = I18N.en[key] !== undefined ? I18N.en[key] : key;
-    if (vars) {
-      Object.keys(vars).forEach(function (k) {
-        s = s.split("{" + k + "}").join(String(vars[k]));
-      });
-    }
-    return s;
+    return I18N_API ? I18N_API.t(state.lang, key, vars) : key;
   }
 
   function storageGet(key) {
-    try {
-      return localStorage.getItem(key);
-    } catch (_) {
-      return null;
-    }
+    try { return localStorage.getItem(key); } catch (_) { return null; }
   }
 
   function storageSet(key, val) {
-    try {
-      localStorage.setItem(key, val);
-    } catch (_) {}
+    try { localStorage.setItem(key, val); } catch (_) {}
   }
 
   function isNum(v) {
@@ -427,18 +193,13 @@
 
   function fmtSizeKb(kb) {
     if (!isNum(kb)) return "-";
-    if (kb >= 1024) return (kb / 1024).toFixed(2) + " MB";
-    return kb.toFixed(1) + " KB";
+    return kb >= 1024 ? (kb / 1024).toFixed(2) + " MB" : kb.toFixed(1) + " KB";
   }
 
   function fmtArch(arch) {
     if (arch === "yolov8_v11") return "YOLOv8/v11";
     if (arch === "yolov5") return "YOLOv5";
     return arch || "unknown";
-  }
-
-  function cssVar(name) {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#1d4ed8";
   }
 
   function showNotice(msg) {
@@ -456,12 +217,10 @@
     const val = isNum(pct) ? Math.max(0, Math.min(100, pct)) : 0;
     el.style.width = val.toFixed(1) + "%";
     el.classList.remove("is-pass", "is-warn", "is-exceeds");
-    if (verdict) {
-      const v = String(verdict).toUpperCase();
-      if (v === "PASS") el.classList.add("is-pass");
-      else if (v === "WARN") el.classList.add("is-warn");
-      else if (v === "EXCEEDS") el.classList.add("is-exceeds");
-    }
+    const v = String(verdict || "").toUpperCase();
+    if (v === "PASS") el.classList.add("is-pass");
+    else if (v === "WARN") el.classList.add("is-warn");
+    else if (v === "EXCEEDS") el.classList.add("is-exceeds");
   }
 
   function verdictClass(verdict) {
@@ -472,19 +231,53 @@
     return "";
   }
 
+  function rowsOf(data) {
+    return (data && (data.epochs || data.rows)) || [];
+  }
+
+  function activeRunKeyFromData(data) {
+    const run = (data && data.run) || {};
+    if ((data && data.demo_mode) || run.demo_mode) {
+      const arch = String(run.arch || "").toLowerCase();
+      const name = String(run.name || "").toLowerCase();
+      return arch === "yolov8_v11" || name.indexOf("v8") >= 0 ? "demo:yolov8n" : "demo:yolov5n";
+    }
+    return run.id ? "run:" + run.id : "";
+  }
+
+  function activeCompareIdFromData(data) {
+    const key = activeRunKeyFromData(data);
+    if (key === "demo:yolov5n") return "demo-yolov5n";
+    if (key === "demo:yolov8n") return "demo-yolov8n";
+    if (key.indexOf("run:") === 0) return key.slice(4);
+    return "";
+  }
+
+  /* Theme, Language, Help, Collapse, Onboarding */
   function applyTheme(themeName) {
     state.theme = themeName === "dark" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", state.theme);
     const isDark = state.theme === "dark";
     els.btnTheme.setAttribute("aria-pressed", isDark ? "true" : "false");
-    els.btnTheme.textContent = isDark ? t("btn_theme_light") : t("btn_theme_dark");
+    els.lblTheme.textContent = isDark ? t("btn_theme_light") : t("btn_theme_dark");
+    // SVGElement lacks .hidden IDL setter; always toggle the HTML attribute
+    els.icoThemeMoon.toggleAttribute("hidden", isDark);
+    els.icoThemeSun.toggleAttribute("hidden", !isDark);
     storageSet(THEME_KEY, state.theme);
     if (state.lastData) {
       state.lastLossSig = "";
       state.lastMetricsSig = "";
       renderCharts(state.lastData);
-      renderTelemetryCanvas(state.lastData);
+      renderTelemetryChart(state.lastData);
     }
+  }
+
+  function updateHelpAriaLabels() {
+    document.querySelectorAll(".btn-help").forEach(function (btn) {
+      const sec = btn.getAttribute("data-help") || "";
+      const titleKey = "sec_" + sec;
+      btn.setAttribute("aria-label", t("help_btn_aria", { section: t(titleKey) }));
+    });
   }
 
   function applyLang(lang) {
@@ -499,10 +292,12 @@
       if (key) node.textContent = t(key);
     });
 
-    els.btnPause.textContent = state.paused ? t("btn_resume") : t("btn_pause");
-    els.btnTheme.textContent = state.theme === "dark" ? t("btn_theme_light") : t("btn_theme_dark");
+    els.lblPause.textContent = state.paused ? t("btn_resume") : t("btn_pause");
+    els.lblTheme.textContent = state.theme === "dark" ? t("btn_theme_light") : t("btn_theme_dark");
     els.btnLossDetail.textContent = state.lossDetail ? t("btn_loss_total") : t("btn_loss_components");
     els.btnSortOrder.textContent = state.sortAsc ? t("btn_sort_desc") : t("btn_sort_asc");
+    els.btnOnboardClose.setAttribute("aria-label", t("onb_close"));
+    updateHelpAriaLabels();
 
     Array.from(els.selTableLimit.options).forEach(function (opt) {
       opt.textContent = opt.value === "all" ? t("table_all") : t("table_rows_fmt", { n: opt.value });
@@ -510,41 +305,18 @@
 
     applyCollapsedState();
     state.lastRunsSig = "";
+    state.lastCompareSig = "";
     state.lastTargetsSig = "";
+    state.lastMatrixSig = "";
     state.lastLossSig = "";
     state.lastMetricsSig = "";
     state.lastTableSig = "";
     state.lastArtifactsSig = "";
-    if (state.lastData) {
-      renderAll(state.lastData);
-    } else {
-      renderRunOptions();
+    if (state.lastData) renderAll(state.lastData);
+    else {
+      renderRunOptions("");
+      renderCompareOptions("");
     }
-  }
-
-  function initPreferences() {
-    const savedTheme = storageGet(THEME_KEY);
-    if (savedTheme === "dark" || savedTheme === "light") {
-      state.theme = savedTheme;
-    } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      state.theme = "dark";
-    } else {
-      state.theme = "light";
-    }
-
-    const savedLang = storageGet(LANG_KEY);
-    state.lang = savedLang === "id" ? "id" : "en";
-
-    const savedCol = storageGet(COLLAPSE_KEY);
-    if (savedCol) {
-      try {
-        const parsed = JSON.parse(savedCol);
-        if (parsed && typeof parsed === "object") state.collapsed = parsed;
-      } catch (_) {}
-    }
-
-    applyTheme(state.theme);
-    applyLang(state.lang);
   }
 
   function applyCollapsedState() {
@@ -553,7 +325,7 @@
     btns.forEach(function (btn) {
       const sec = btn.getAttribute("data-sec");
       const targetId = btn.getAttribute("aria-controls");
-      const bodyEl = targetId ? document.getElementById(targetId) : null;
+      const bodyEl = targetId ? byId(targetId) : null;
       const cardEl = btn.closest("section");
       const isCol = Boolean(state.collapsed[sec]);
       if (isCol) collapsedCount += 1;
@@ -565,264 +337,63 @@
     });
     const allCollapsed = btns.length > 0 && collapsedCount === btns.length;
     els.btnToggleAll.setAttribute("aria-pressed", allCollapsed ? "true" : "false");
-    els.btnToggleAll.textContent = allCollapsed ? t("btn_expand_all") : t("btn_collapse_all");
+    els.lblToggleAll.textContent = allCollapsed ? t("btn_expand_all") : t("btn_collapse_all");
     storageSet(COLLAPSE_KEY, JSON.stringify(state.collapsed));
   }
 
-  function svgEl(tag, attrs) {
-    const node = document.createElementNS(SVG_NS, tag);
-    Object.keys(attrs).forEach(function (k) {
-      node.setAttribute(k, String(attrs[k]));
-    });
-    return node;
-  }
-
-  function renderLegend(container, series) {
-    container.textContent = "";
-    series.forEach(function (s) {
-      const item = document.createElement("span");
-      item.className = "legend-item";
-      const sw = document.createElement("span");
-      sw.className = "legend-swatch";
-      sw.style.background = cssVar(s.varName);
-      const lbl = document.createElement("span");
-      lbl.textContent = s.label;
-      item.appendChild(sw);
-      item.appendChild(lbl);
-      container.appendChild(item);
+  function closeAllHelpBoxes() {
+    document.querySelectorAll(".btn-help").forEach(function (btn) {
+      const boxId = btn.getAttribute("aria-controls");
+      const box = boxId ? byId(boxId) : null;
+      btn.setAttribute("aria-expanded", "false");
+      if (box) box.toggleAttribute("hidden", true);
     });
   }
 
-  function drawLineChart(svg, tooltipEl, rows, series, opts) {
-    const prevEpoch = svg.getAttribute("data-tip-epoch");
-    const wasTipOpen = !tooltipEl.classList.contains("hidden") && prevEpoch !== null && prevEpoch !== "";
-    svg.textContent = "";
-
-    const W = 640;
-    const H = 320;
-    const padL = 56;
-    const padR = 18;
-    const padT = 20;
-    const padB = 38;
-    const pw = W - padL - padR;
-    const ph = H - padT - padB;
-    const gridCol = cssVar("--grid-line");
-    const axisCol = cssVar("--axis-line");
-    const textCol = cssVar("--muted");
-
-    if (!rows.length) {
-      tooltipEl.classList.add("hidden");
-      tooltipEl.textContent = "";
-      const msg = svgEl("text", {
-        x: W / 2,
-        y: H / 2,
-        "text-anchor": "middle",
-        fill: textCol,
-        "font-size": 14,
-      });
-      msg.textContent = t("chart_waiting");
-      svg.appendChild(msg);
-      svg.onpointermove = null;
-      svg.onclick = null;
-      svg.onpointerleave = null;
-      svg.onkeydown = null;
-      return;
-    }
-
-    const ordered = rows.slice().sort(function (a, b) {
-      return a.epoch - b.epoch;
-    });
-
-    let yMax = opts.fixedMax || 0.1;
-    if (!opts.fixedMax) {
-      ordered.forEach(function (r) {
-        series.forEach(function (s) {
-          const val = r[s.key];
-          if (isNum(val) && val > yMax) yMax = val;
-        });
-      });
-      yMax = Math.max(yMax * 1.12, 0.05);
-    }
-
-    const minEp = ordered[0].epoch;
-    const maxEp = Math.max(minEp + 1, ordered[ordered.length - 1].epoch);
-    const epSpan = Math.max(1, maxEp - minEp);
-
-    for (let i = 0; i <= 4; i++) {
-      const frac = i / 4;
-      const yy = padT + ph - frac * ph;
-      svg.appendChild(svgEl("line", {
-        x1: padL,
-        y1: yy.toFixed(1),
-        x2: W - padR,
-        y2: yy.toFixed(1),
-        stroke: i === 0 ? axisCol : gridCol,
-        "stroke-width": i === 0 ? 1.5 : 1,
-      }));
-      const lbl = svgEl("text", {
-        x: padL - 8,
-        y: (yy + 4).toFixed(1),
-        "text-anchor": "end",
-        fill: textCol,
-        "font-size": 12,
-      });
-      lbl.textContent = opts.pct ? Math.round(frac * yMax * 100) + "%" : (frac * yMax).toFixed(3);
-      svg.appendChild(lbl);
-    }
-
-    const midEp = Math.floor((minEp + ordered[ordered.length - 1].epoch) / 2);
-    const ticks = Array.from(new Set([minEp, midEp, ordered[ordered.length - 1].epoch]));
-    ticks.forEach(function (ep) {
-      const xx = padL + ((ep - minEp) / epSpan) * pw;
-      const tLbl = svgEl("text", {
-        x: xx.toFixed(1),
-        y: H - 10,
-        "text-anchor": "middle",
-        fill: textCol,
-        "font-size": 12,
-      });
-      tLbl.textContent = "Ep " + ep;
-      svg.appendChild(tLbl);
-    });
-
-    if (isNum(opts.bestEpoch) && opts.bestEpoch >= minEp && opts.bestEpoch <= maxEp) {
-      const bx = padL + ((opts.bestEpoch - minEp) / epSpan) * pw;
-      svg.appendChild(svgEl("line", {
-        x1: bx.toFixed(1),
-        y1: padT,
-        x2: bx.toFixed(1),
-        y2: padT + ph,
-        stroke: cssVar("--c-teal"),
-        "stroke-width": 1.5,
-        "stroke-dasharray": "5 4",
-      }));
-    }
-
-    series.forEach(function (s) {
-      const col = cssVar(s.varName);
-      const pts = [];
-      let lastPt = null;
-      ordered.forEach(function (r) {
-        const val = r[s.key];
-        if (!isNum(val)) return;
-        const xx = padL + ((r.epoch - minEp) / epSpan) * pw;
-        const frac = Math.max(0, Math.min(1, val / yMax));
-        const yy = padT + ph - frac * ph;
-        pts.push(xx.toFixed(1) + "," + yy.toFixed(1));
-        lastPt = { x: xx, y: yy };
-      });
-      if (pts.length > 1) {
-        svg.appendChild(svgEl("polyline", {
-          fill: "none",
-          stroke: col,
-          "stroke-width": 2.4,
-          points: pts.join(" "),
-        }));
-      }
-      if (lastPt) {
-        svg.appendChild(svgEl("circle", {
-          cx: lastPt.x.toFixed(1),
-          cy: lastPt.y.toFixed(1),
-          r: 4,
-          fill: col,
-        }));
-      }
-    });
-
-    const guide = svgEl("line", {
-      class: "hover-guide",
-      x1: 0,
-      y1: padT,
-      x2: 0,
-      y2: padT + ph,
-      stroke: axisCol,
-      "stroke-width": 1.2,
-      "stroke-dasharray": "3 3",
-      visibility: "hidden",
-    });
-    svg.appendChild(guide);
-
-    let activeIdx = ordered.length - 1;
-
-    function hideTooltip() {
-      svg.removeAttribute("data-tip-epoch");
-      guide.setAttribute("visibility", "hidden");
-      tooltipEl.classList.add("hidden");
-      tooltipEl.textContent = "";
-    }
-
-    function showRowAtIndex(idx) {
-      activeIdx = Math.max(0, Math.min(ordered.length - 1, idx));
-      const nearest = ordered[activeIdx];
-      svg.setAttribute("data-tip-epoch", String(nearest.epoch));
-      const gx = padL + ((nearest.epoch - minEp) / epSpan) * pw;
-      guide.setAttribute("x1", gx.toFixed(1));
-      guide.setAttribute("x2", gx.toFixed(1));
-      guide.setAttribute("visibility", "visible");
-      const summary = series.map(function (s) {
-        const v = nearest[s.key];
-        return s.short + ": " + (opts.pct ? fmtPct(v) : fmtNum(v, 4));
-      }).join(" | ");
-      tooltipEl.textContent = "Ep " + nearest.epoch + " | " + summary;
-      tooltipEl.classList.remove("hidden");
-    }
-
-    if (wasTipOpen) {
-      const targetEpNum = Number(prevEpoch);
-      const matchIdx = ordered.findIndex(function (r) {
-        return r.epoch === targetEpNum;
-      });
-      if (matchIdx >= 0) showRowAtIndex(matchIdx);
-      else hideTooltip();
-    }
-
-    function pickClientX(clientX) {
-      const rect = svg.getBoundingClientRect();
-      if (!rect.width) return;
-      const svgX = ((clientX - rect.left) / rect.width) * W;
-      const ratio = Math.max(0, Math.min(1, (svgX - padL) / pw));
-      const targetEp = minEp + ratio * epSpan;
-      let bestIdx = 0;
-      let bestDist = Infinity;
-      ordered.forEach(function (r, idx) {
-        const d = Math.abs(r.epoch - targetEp);
-        if (d < bestDist) {
-          bestDist = d;
-          bestIdx = idx;
-        }
-      });
-      showRowAtIndex(bestIdx);
-    }
-
-    svg.onpointermove = function (ev) {
-      pickClientX(ev.clientX);
-    };
-    svg.onclick = function (ev) {
-      pickClientX(ev.clientX);
-    };
-    svg.onpointerleave = function (ev) {
-      if (ev.pointerType === "mouse") hideTooltip();
-    };
-    svg.onkeydown = function (ev) {
-      if (ev.key === "ArrowLeft") {
-        ev.preventDefault();
-        showRowAtIndex(activeIdx - 1);
-      } else if (ev.key === "ArrowRight") {
-        ev.preventDefault();
-        showRowAtIndex(activeIdx + 1);
-      } else if (ev.key === "Escape") {
-        hideTooltip();
-      }
-    };
+  function openOnboardingModal() {
+    state.lastFocusBeforeModal = document.activeElement;
+    els.onboardModal.toggleAttribute("hidden", false);
+    document.body.style.overflow = "hidden";
+    els.btnOnboardStart.focus();
   }
 
-  function rowsOf(data) {
-    return (data && (data.epochs || data.rows)) || [];
+  function closeOnboardingModal() {
+    if (els.chkOnboardHide.checked) {
+      storageSet(ONBOARD_KEY, "1");
+    }
+    els.onboardModal.toggleAttribute("hidden", true);
+    document.body.style.overflow = "";
+    const focusTarget = els.btnGuide || state.lastFocusBeforeModal;
+    if (focusTarget && typeof focusTarget.focus === "function") focusTarget.focus();
   }
 
+  function initPreferences() {
+    const savedTheme = storageGet(THEME_KEY);
+    if (savedTheme === "dark" || savedTheme === "light") state.theme = savedTheme;
+    else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) state.theme = "dark";
+    else state.theme = "light";
+
+    state.lang = storageGet(LANG_KEY) === "id" ? "id" : "en";
+    const savedCol = storageGet(COLLAPSE_KEY);
+    if (savedCol) {
+      try {
+        const parsed = JSON.parse(savedCol);
+        if (parsed && typeof parsed === "object") state.collapsed = parsed;
+      } catch (_) {}
+    }
+    applyTheme(state.theme);
+    applyLang(state.lang);
+    if (storageGet(ONBOARD_KEY) !== "1") {
+      openOnboardingModal();
+    }
+  }
+
+  /* Rendering: Charts, Environment, Telemetry, MCU, Matrix, Table, Artifacts */
   function renderCharts(data) {
+    if (!CHARTS) return;
     const rows = rowsOf(data);
     const bestEpoch = data.best ? data.best.epoch : null;
+    const baseRows = state.baselineEpochs || [];
     const hasDfl = rows.some(function (r) {
       return (isNum(r.train_dfl) && r.train_dfl > 0) || (isNum(r.val_dfl) && r.val_dfl > 0);
     });
@@ -833,45 +404,41 @@
     const lossSeries = state.lossDetail
       ? [
           { key: "train_box", label: "Train Box", short: "T-Box", varName: "--c-blue" },
-          hasObj
-            ? { key: "train_obj", label: "Train Obj", short: "T-Obj", varName: "--c-green" }
-            : null,
+          hasObj ? { key: "train_obj", label: "Train Obj", short: "T-Obj", varName: "--c-green" } : null,
           { key: "train_cls", label: "Train Cls", short: "T-Cls", varName: "--c-purple" },
-          hasDfl
-            ? { key: "train_dfl", label: "Train DFL", short: "T-DFL", varName: "--c-teal" }
-            : null,
+          hasDfl ? { key: "train_dfl", label: "Train DFL", short: "T-DFL", varName: "--c-teal" } : null,
           { key: "val_box", label: "Val Box", short: "V-Box", varName: "--c-amber" },
-          hasObj
-            ? { key: "val_obj", label: "Val Obj", short: "V-Obj", varName: "--c-rose" }
-            : null,
+          hasObj ? { key: "val_obj", label: "Val Obj", short: "V-Obj", varName: "--c-rose" } : null,
           { key: "val_cls", label: "Val Cls", short: "V-Cls", varName: "--c-teal" },
-          hasDfl
-            ? { key: "val_dfl", label: "Val DFL", short: "V-DFL", varName: "--c-rose" }
-            : null,
+          hasDfl ? { key: "val_dfl", label: "Val DFL", short: "V-DFL", varName: "--c-rose" } : null,
         ].filter(Boolean)
       : [
           { key: "train_loss", label: "Train Total Loss", short: "Train", varName: "--c-blue" },
           { key: "val_loss", label: "Val Total Loss", short: "Val", varName: "--c-amber" },
         ];
 
+    const lossBaseSeries = baseRows.length
+      ? [{ key: "val_loss", label: t("legend_val_base"), short: t("compare_short_val"), varName: "--muted", dashed: true }]
+      : [];
+
     const lastEp = rows.length ? rows[rows.length - 1] : null;
+    const baseSig = state.compareRunId + ":" + baseRows.length;
     const lossSig = [
-      state.lang,
-      state.theme,
-      state.lossDetail ? "d" : "t",
-      rows.length,
-      bestEpoch,
-      hasDfl ? "dfl" : "",
+      state.lang, state.theme, state.lossDetail ? "d" : "t",
+      rows.length, bestEpoch, hasDfl ? "dfl" : "", baseSig,
       lastEp ? lastEp.epoch + ":" + lastEp.train_loss + ":" + lastEp.val_loss : "0",
     ].join("|");
 
     if (lossSig !== state.lastLossSig) {
       state.lastLossSig = lossSig;
       els.lossSub.textContent = state.lossDetail ? t("loss_sub_detail") : t("loss_sub_total");
-      renderLegend(els.lossLegend, lossSeries);
-      drawLineChart(els.chartLoss, els.tooltipLoss, rows, lossSeries, {
+      CHARTS.renderLegend(els.lossLegend, lossSeries.concat(lossBaseSeries));
+      CHARTS.drawLineChart(els.chartLoss, els.tooltipLoss, rows, lossSeries, {
         pct: false,
         bestEpoch: bestEpoch,
+        baselineEpochs: baseRows,
+        baselineSeries: lossBaseSeries,
+        waitingText: t("chart_waiting"),
       });
     }
 
@@ -882,21 +449,25 @@
       { key: "precision", label: "Precision", short: "P", varName: "--c-teal" },
       { key: "recall", label: "Recall", short: "R", varName: "--c-amber" },
     ];
+    const metricsBaseSeries = baseRows.length
+      ? [{ key: "map50", label: t("legend_map50_base"), short: t("compare_short_map50"), varName: "--muted", dashed: true }]
+      : [];
+
     const metricsSig = [
-      state.lang,
-      state.theme,
-      rows.length,
-      bestEpoch,
+      state.lang, state.theme, rows.length, bestEpoch, baseSig,
       lastEp ? lastEp.epoch + ":" + lastEp.map50 + ":" + lastEp.f1 : "0",
     ].join("|");
 
     if (metricsSig !== state.lastMetricsSig) {
       state.lastMetricsSig = metricsSig;
-      renderLegend(els.metricsLegend, metricSeries);
-      drawLineChart(els.chartMetrics, els.tooltipMetrics, rows, metricSeries, {
+      CHARTS.renderLegend(els.metricsLegend, metricSeries.concat(metricsBaseSeries));
+      CHARTS.drawLineChart(els.chartMetrics, els.tooltipMetrics, rows, metricSeries, {
         pct: true,
         fixedMax: 1.0,
         bestEpoch: bestEpoch,
+        baselineEpochs: baseRows,
+        baselineSeries: metricsBaseSeries,
+        waitingText: t("chart_waiting"),
       });
     }
   }
@@ -911,50 +482,44 @@
     const est = data.mcu_estimate || {};
 
     const mName = model.name || run.name || "-";
-    const demoSuffix = (model.demo_mode || data.demo_mode) ? " [" + t("badge_demo") + "]" : "";
-    els.envModelVal.textContent = mName + demoSuffix;
-    const arch = fmtArch(model.arch || run.arch);
+    els.envModelVal.textContent = mName + ((model.demo_mode || data.demo_mode) ? " [" + t("badge_demo") + "]" : "");
     const sz = model.imgsz || run.imgsz;
-    const dim = isNum(sz) ? sz + "x" + sz : "-";
     const epDone = isNum(model.epochs_done) ? model.epochs_done : rowsOf(data).length;
     const epTgt = isNum(model.target_epochs) ? model.target_epochs : (run.target_epochs || 0);
-    els.envModelSub.textContent = arch + " | " + dim + " | " + epDone + "/" + epTgt + " ep";
+    els.envModelSub.textContent = fmtArch(model.arch || run.arch) + " | " + (isNum(sz) ? sz + "x" + sz : "-") + " | " + epDone + "/" + epTgt + " ep";
 
-    const dName = device.name || (est.target && est.target.name) || est.target_id || "-";
-    els.envDeviceVal.textContent = dName;
+    els.envDeviceVal.textContent = device.name || (est.target && est.target.name) || est.target_id || "-";
     const fam = device.family || (est.target && est.target.family) || "";
     const clk = device.clock_mhz || (est.target && est.target.clock_mhz);
-    const verdict = device.budget_status || est.budget_status || "";
-    const dParts = [fam, isNum(clk) ? clk + " MHz" : "", verdict].filter(Boolean);
-    els.envDeviceSub.textContent = dParts.join(" | ") || "-";
+    els.envDeviceSub.textContent = [fam, isNum(clk) ? clk + " MHz" : "", device.budget_status || est.budget_status || ""].filter(Boolean).join(" | ") || "-";
 
-    const osName = [os.name, os.release].filter(Boolean).join(" ") || "-";
-    els.envOsVal.textContent = osName;
-    const osParts = [os.machine, os.python_version ? "Python " + os.python_version : ""].filter(Boolean);
-    els.envOsSub.textContent = osParts.join(" | ") || "-";
+    els.envOsVal.textContent = [os.name, os.release].filter(Boolean).join(" ") || "-";
+    els.envOsSub.textContent = [os.machine, os.python_version ? "Python " + os.python_version : ""].filter(Boolean).join(" | ") || "-";
 
     const cpuName = hw.cpu_name || (hw.cpu_cores_logical ? hw.cpu_cores_logical + " cores" : "-");
     const ramTot = isNum(hw.ram_total_gb) ? hw.ram_total_gb.toFixed(1) + " GB RAM" : "";
     els.envHwVal.textContent = [cpuName, ramTot].filter(Boolean).join(" | ") || "-";
-
     const accel = hw.accelerator || (Array.isArray(hw.accelerators) && hw.accelerators[0]) || "CPU";
     const gpuName = hw.gpu_name && hw.gpu_name !== accel ? hw.gpu_name : "";
     const temp = isNum(hw.gpu_temp_c) ? hw.gpu_temp_c + " C" : "";
     const vram = isNum(hw.vram_used_mb) && isNum(hw.vram_total_mb) && hw.vram_total_mb > 0
-      ? Math.round(hw.vram_used_mb) + "/" + Math.round(hw.vram_total_mb) + " MB"
-      : "";
+      ? Math.round(hw.vram_used_mb) + "/" + Math.round(hw.vram_total_mb) + " MB" : "";
     els.envHwSub.textContent = [accel.toUpperCase(), gpuName, temp, vram].filter(Boolean).join(" | ");
   }
 
   function renderSystemTelemetry(data) {
     const sys = data.system || {};
     const cpu = sys.cpu || {};
+    const ram = sys.ram || {};
+    els.runtimeHintPsutil.toggleAttribute("hidden", Boolean(cpu.available && ram.available));
+
     if (cpu.available) {
       els.sysCpuVal.textContent = fmtNum(cpu.util_pct, 1) + "%";
       setBar(els.sysCpuFill, cpu.util_pct);
-      const cores = isNum(cpu.cores_logical) ? cpu.cores_logical : "-";
-      const freq = isNum(cpu.freq_mhz) && cpu.freq_mhz > 0 ? Math.round(cpu.freq_mhz) + " MHz" : "-";
-      els.sysCpuSub.textContent = t("cpu_detail_fmt", { cores: cores, freq: freq });
+      els.sysCpuSub.textContent = t("cpu_detail_fmt", {
+        cores: isNum(cpu.cores_logical) ? cpu.cores_logical : "-",
+        freq: isNum(cpu.freq_mhz) && cpu.freq_mhz > 0 ? Math.round(cpu.freq_mhz) + " MHz" : "-",
+      });
     } else {
       els.sysCpuVal.textContent = "-";
       setBar(els.sysCpuFill, 0);
@@ -968,27 +533,23 @@
       const temp = isNum(gpu.temp_c) ? gpu.temp_c + " C" : "";
       els.sysGpuVal.textContent = [u, temp].filter(Boolean).join(" | ");
       const vramPct = isNum(gpu.vram_used_mb) && isNum(gpu.vram_total_mb) && gpu.vram_total_mb > 0
-        ? (gpu.vram_used_mb / gpu.vram_total_mb) * 100
-        : 0;
+        ? (gpu.vram_used_mb / gpu.vram_total_mb) * 100 : 0;
       setBar(els.sysGpuFill, Math.max(isNum(gpu.util_pct) ? gpu.util_pct : 0, vramPct));
-      const vu = isNum(gpu.vram_used_mb) ? Math.round(gpu.vram_used_mb) + " MB" : "-";
-      const vt = isNum(gpu.vram_total_mb) && gpu.vram_total_mb > 0 ? Math.round(gpu.vram_total_mb) + " MB" : "-";
-      const pw = isNum(gpu.power_w) ? gpu.power_w.toFixed(1) + " W" : "-";
-      els.sysGpuSub.textContent = t("gpu_detail_fmt", { vu: vu, vt: vt, pw: pw });
+      els.sysGpuSub.textContent = t("gpu_detail_fmt", {
+        vu: isNum(gpu.vram_used_mb) ? Math.round(gpu.vram_used_mb) + " MB" : "-",
+        vt: isNum(gpu.vram_total_mb) && gpu.vram_total_mb > 0 ? Math.round(gpu.vram_total_mb) + " MB" : "-",
+        pw: isNum(gpu.power_w) ? gpu.power_w.toFixed(1) + " W" : "-",
+      });
     } else {
       els.sysGpuVal.textContent = backendLabel;
       setBar(els.sysGpuFill, 0);
       els.sysGpuSub.textContent = gpu.name || t("tel_unavail");
     }
 
-    const ram = sys.ram || {};
     if (ram.available) {
       els.sysRamVal.textContent = fmtNum(ram.util_pct, 1) + "%";
       setBar(els.sysRamFill, ram.util_pct);
-      els.sysRamSub.textContent = t("ram_detail_fmt", {
-        used: fmtNum(ram.used_gb, 2),
-        total: fmtNum(ram.total_gb, 2),
-      });
+      els.sysRamSub.textContent = t("ram_detail_fmt", { used: fmtNum(ram.used_gb, 2), total: fmtNum(ram.total_gb, 2) });
     } else {
       els.sysRamVal.textContent = "-";
       setBar(els.sysRamFill, 0);
@@ -999,12 +560,10 @@
     if (disk.available) {
       els.sysDiskVal.textContent = fmtNum(disk.used_gb, 1) + " GB";
       setBar(els.sysDiskFill, disk.util_pct);
-      const runsMb = isNum(sys.runs_mb) ? sys.runs_mb : disk.runs_mb;
-      const outMb = isNum(sys.outputs_mb) ? sys.outputs_mb : disk.outputs_mb;
       els.sysDiskSub.textContent = t("disk_detail_fmt", {
         free: fmtNum(disk.free_gb, 1),
-        runs: fmtNum(runsMb, 1),
-        out: fmtNum(outMb, 1),
+        runs: fmtNum(isNum(sys.runs_mb) ? sys.runs_mb : disk.runs_mb, 1),
+        out: fmtNum(isNum(sys.outputs_mb) ? sys.outputs_mb : disk.outputs_mb, 1),
       });
     } else {
       els.sysDiskVal.textContent = "-";
@@ -1014,38 +573,17 @@
   }
 
   function telConfigFor(metric) {
-    if (metric === "cpu") {
-      return {
-        title: t("tel_title_cpu"),
-        yMax: 100,
-        series: [{ key: "cpu_pct", label: "CPU (%)", short: "CPU", varName: "--c-blue" }],
-      };
-    }
-    if (metric === "gpu") {
-      return {
-        title: t("tel_title_gpu"),
-        yMax: 100,
-        series: [
-          { key: "gpu_pct", label: "Util (%)", short: "Util%", varName: "--c-green" },
-          { key: "gpu_temp_c", label: "Temp (C)", short: "Temp", varName: "--c-amber" },
-          { key: "gpu_vram_pct", label: "VRAM (%)", short: "VRAM%", varName: "--c-purple" },
-        ],
-      };
-    }
-    if (metric === "ram") {
-      return {
-        title: t("tel_title_ram"),
-        yMax: 100,
-        series: [{ key: "ram_pct", label: "RAM (%)", short: "RAM", varName: "--c-teal" }],
-      };
-    }
-    if (metric === "disk") {
-      return {
-        title: t("tel_title_disk"),
-        yMax: 100,
-        series: [{ key: "disk_pct", label: t("tel_disk") + " (%)", short: "Disk", varName: "--c-rose" }],
-      };
-    }
+    if (metric === "cpu") return { title: t("tel_title_cpu"), yMax: 100, series: [{ key: "cpu_pct", label: "CPU (%)", short: "CPU", varName: "--c-blue" }] };
+    if (metric === "gpu") return {
+      title: t("tel_title_gpu"), yMax: 100,
+      series: [
+        { key: "gpu_pct", label: "Util (%)", short: "Util%", varName: "--c-green" },
+        { key: "gpu_temp_c", label: "Temp (C)", short: "Temp", varName: "--c-amber" },
+        { key: "gpu_vram_pct", label: "VRAM (%)", short: "VRAM%", varName: "--c-purple" },
+      ],
+    };
+    if (metric === "ram") return { title: t("tel_title_ram"), yMax: 100, series: [{ key: "ram_pct", label: "RAM (%)", short: "RAM", varName: "--c-teal" }] };
+    if (metric === "disk") return { title: t("tel_title_disk"), yMax: 100, series: [{ key: "disk_pct", label: t("tel_disk") + " (%)", short: "Disk", varName: "--c-rose" }] };
     return null;
   }
 
@@ -1060,144 +598,19 @@
     els.telemetryChartDrawer.classList.toggle("hidden", !active);
   }
 
-  function setTelMetric(metric) {
-    state.activeTelMetric = state.activeTelMetric === metric ? null : metric;
-    state.telTipIdx = null;
+  function renderTelemetryChart(data) {
     updateTelDrawerButtons();
-    if (state.lastData) renderTelemetryCanvas(state.lastData);
-  }
-
-  function renderTelemetryCanvas(data) {
-    updateTelDrawerButtons();
-    const metric = state.activeTelMetric;
-    const cfg = telConfigFor(metric);
+    if (!CHARTS) return;
+    const cfg = telConfigFor(state.activeTelMetric);
     if (!cfg) return;
-
     const hist = (data && data.telemetry_history) || [];
     els.telChartTitle.textContent = cfg.title;
     els.telChartSub.textContent = t("tel_samples", { n: hist.length });
-    renderLegend(els.telChartLegend, cfg.series);
-
-    const canvas = els.canvasTelemetry;
-    const rect = canvas.getBoundingClientRect();
-    const width = Math.max(240, Math.floor(rect.width || els.telCanvasWrap.clientWidth || 640));
-    const height = 220;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-    }
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-
-    const surfaceCol = cssVar("--surface");
-    const gridCol = cssVar("--grid-line");
-    const axisCol = cssVar("--axis-line");
-    const mutedCol = cssVar("--muted");
-
-    ctx.fillStyle = surfaceCol;
-    ctx.fillRect(0, 0, width, height);
-
-    const padL = 42;
-    const padR = 16;
-    const padT = 16;
-    const padB = 28;
-    const pw = width - padL - padR;
-    const ph = height - padT - padB;
-
-    ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-    ctx.textBaseline = "middle";
-
-    if (!hist.length) {
-      ctx.fillStyle = mutedCol;
-      ctx.textAlign = "center";
-      ctx.fillText(t("tel_waiting"), width / 2, height / 2);
-      els.tooltipTelemetry.classList.add("hidden");
-      return;
-    }
-
-    for (let i = 0; i <= 4; i++) {
-      const frac = i / 4;
-      const yy = padT + ph - frac * ph;
-      ctx.strokeStyle = i === 0 ? axisCol : gridCol;
-      ctx.lineWidth = i === 0 ? 1.5 : 1;
-      ctx.beginPath();
-      ctx.moveTo(padL, yy);
-      ctx.lineTo(width - padR, yy);
-      ctx.stroke();
-
-      ctx.fillStyle = mutedCol;
-      ctx.textAlign = "right";
-      ctx.fillText(String(Math.round(frac * cfg.yMax)), padL - 6, yy);
-    }
-
-    const n = hist.length;
-    const denom = Math.max(1, n - 1);
-    const ticks = Array.from(new Set([0, Math.floor((n - 1) / 2), n - 1]));
-    ctx.fillStyle = mutedCol;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    ticks.forEach(function (idx) {
-      const xx = n === 1 ? padL : padL + (idx / denom) * pw;
-      const label = hist[idx].ts ? String(hist[idx].ts).slice(-8) : "#" + idx;
-      ctx.fillText(label, xx, height - padB + 8);
-    });
-
-    cfg.series.forEach(function (s) {
-      const col = cssVar(s.varName);
-      ctx.strokeStyle = col;
-      ctx.fillStyle = col;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      let started = false;
-      let lastPt = null;
-      hist.forEach(function (item, idx) {
-        const val = item[s.key];
-        if (!isNum(val)) return;
-        const xx = n === 1 ? padL : padL + (idx / denom) * pw;
-        const clamped = Math.max(0, Math.min(1, val / cfg.yMax));
-        const yy = padT + ph - clamped * ph;
-        if (!started) {
-          ctx.moveTo(xx, yy);
-          started = true;
-        } else {
-          ctx.lineTo(xx, yy);
-        }
-        lastPt = { x: xx, y: yy };
-      });
-      if (started) ctx.stroke();
-      if (lastPt) {
-        ctx.beginPath();
-        ctx.arc(lastPt.x, lastPt.y, 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    });
-
-    if (isNum(state.telTipIdx) && state.telTipIdx >= 0 && state.telTipIdx < n) {
-      const idx = state.telTipIdx;
-      const item = hist[idx];
-      const gx = n === 1 ? padL : padL + (idx / denom) * pw;
-      ctx.strokeStyle = axisCol;
-      ctx.lineWidth = 1.2;
-      ctx.setLineDash([4, 3]);
-      ctx.beginPath();
-      ctx.moveTo(gx, padT);
-      ctx.lineTo(gx, padT + ph);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      const parts = cfg.series.map(function (s) {
-        const v = item[s.key];
-        return s.short + ": " + (isNum(v) ? v.toFixed(1) : "-");
-      });
-      els.tooltipTelemetry.textContent = (item.ts || "-") + " | " + parts.join(" | ");
-      els.tooltipTelemetry.classList.remove("hidden");
-    } else {
-      els.tooltipTelemetry.classList.add("hidden");
-    }
+    CHARTS.renderLegend(els.telChartLegend, cfg.series);
+    CHARTS.renderTelemetryCanvas(
+      els.canvasTelemetry, els.telCanvasWrap, els.tooltipTelemetry,
+      hist, cfg, state.telTipIdx, t("tel_waiting")
+    );
   }
 
   function renderMcuCard(prefix, prof, budget, target) {
@@ -1229,7 +642,6 @@
     const nnMs = isNum(prof.nn_latency_ms) ? prof.nn_latency_ms : prof.nn_ms;
     const dspMs = isNum(prof.dsp_latency_ms) ? prof.dsp_latency_ms : prof.dsp_ms;
     const status = String(prof.budget_status || prof.status || "").toUpperCase();
-
     verdictEl.className = "status-badge " + verdictClass(status);
     verdictEl.textContent = status || "-";
 
@@ -1245,9 +657,7 @@
 
     ramEl.textContent = fmtSizeKb(prof.peak_ram_kb) + (isNum(ramBudgetKb) ? " / " + fmtSizeKb(ramBudgetKb) : "");
     const ramPct = isNum(prof.ram_budget_pct) ? prof.ram_budget_pct : (isNum(ramBudgetKb) && ramBudgetKb > 0 ? (prof.peak_ram_kb / ramBudgetKb) * 100 : 0);
-    const ramBarState = ramPct > 100 ? "EXCEEDS" : (ramPct > 80 ? "WARN" : "PASS");
-    setBar(ramFill, ramPct, ramBarState);
-
+    setBar(ramFill, ramPct, ramPct > 100 ? "EXCEEDS" : (ramPct > 80 ? "WARN" : "PASS"));
     let ramNote = "";
     if (prof.fits_ram_budget === false) ramNote = t("exceeds_ram");
     else if (prof.needs_psram) ramNote = t("needs_psram", { kb: fmtSizeKb(psramKb) });
@@ -1256,10 +666,101 @@
 
     romEl.textContent = fmtSizeKb(prof.flash_kb) + (isNum(romBudgetKb) ? " / " + fmtSizeKb(romBudgetKb) : "");
     const romPct = isNum(prof.rom_budget_pct) ? prof.rom_budget_pct : (isNum(romBudgetKb) && romBudgetKb > 0 ? (prof.flash_kb / romBudgetKb) * 100 : 0);
-    const romBarState = romPct > 100 ? "EXCEEDS" : (romPct > 80 ? "WARN" : "PASS");
-    setBar(romFill, romPct, romBarState);
+    setBar(romFill, romPct, romPct > 100 ? "EXCEEDS" : (romPct > 80 ? "WARN" : "PASS"));
     const romNote = prof.fits_rom_budget === false ? t("exceeds_rom") : (prof.fits_rom_budget === true ? t("fits_rom") : "");
     romSub.textContent = [t("budget_pct", { budget: fmtSizeKb(romBudgetKb), pct: fmtNum(romPct, 1) }), romNote].filter(Boolean).join(" | ");
+  }
+
+  function renderMcuMatrix(data, activeTargetId) {
+    const items = Array.isArray(data.mcu_comparison) ? data.mcu_comparison : [];
+    const sig = state.lang + "|" + activeTargetId + "|" + items.map(function (it) {
+      const i8 = it.int8 || {};
+      return [it.target_id, i8.total_latency_ms, i8.peak_ram_kb, i8.flash_kb, i8.budget_status || it.budget_status].join(":");
+    }).join("|");
+    if (sig === state.lastMatrixSig) return;
+    state.lastMatrixSig = sig;
+    els.mcuMatrixBody.textContent = "";
+
+    if (!items.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 6;
+      td.className = "table-empty";
+      td.textContent = t("mcu_matrix_empty");
+      tr.appendChild(td);
+      els.mcuMatrixBody.appendChild(tr);
+      return;
+    }
+
+    items.forEach(function (it) {
+      const i8 = it.int8 || {};
+      const isActive = it.target_id === activeTargetId;
+      const tr = document.createElement("tr");
+      tr.className = isActive ? "is-active" : "";
+      tr.setAttribute("data-target-id", it.target_id || "");
+
+      function selectThis() {
+        if (!it.target_id || it.target_id === activeTargetId) return;
+        postSelection("/api/target/select", { target_id: it.target_id }, "switch_ok_target", it.name || it.target_id);
+      }
+
+      tr.addEventListener("click", selectThis);
+
+      // Col 1: Target button (keyboard accessible)
+      const tdName = document.createElement("td");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "mcu-row-btn";
+      btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+      btn.textContent = it.name || it.target_id || "-";
+      if (isActive) {
+        const tag = document.createElement("span");
+        tag.className = "inline-pill";
+        tag.textContent = t("mcu_active_tag");
+        btn.appendChild(tag);
+      }
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        selectThis();
+      });
+      tdName.appendChild(btn);
+      tr.appendChild(tdName);
+
+      // Col 2: Family + clock
+      const tdFam = document.createElement("td");
+      tdFam.textContent = (it.family || "-") + (isNum(it.clock_mhz) ? " (" + it.clock_mhz + " MHz)" : "");
+      tr.appendChild(tdFam);
+
+      // Col 3: int8 Latency
+      const tdLat = document.createElement("td");
+      tdLat.className = "mono";
+      tdLat.textContent = isNum(i8.total_latency_ms) ? Math.round(i8.total_latency_ms) + " ms" : "-";
+      tr.appendChild(tdLat);
+
+      // Col 4: Peak RAM + mem tag
+      const tdRam = document.createElement("td");
+      tdRam.className = "mono";
+      const memTag = i8.needs_psram ? " " + t("mcu_psram_tag") : (i8.fits_internal_sram ? " " + t("mcu_sram_tag") : "");
+      tdRam.textContent = fmtSizeKb(i8.peak_ram_kb) + (isNum(i8.ram_budget_pct) ? " (" + i8.ram_budget_pct.toFixed(0) + "%)" : "") + memTag;
+      tr.appendChild(tdRam);
+
+      // Col 5: Flash
+      const tdFlash = document.createElement("td");
+      tdFlash.className = "mono";
+      tdFlash.textContent = fmtSizeKb(i8.flash_kb) + (isNum(i8.rom_budget_pct) ? " (" + i8.rom_budget_pct.toFixed(0) + "%)" : "");
+      tr.appendChild(tdFlash);
+
+      // Col 6: Status badge
+      const tdSt = document.createElement("td");
+      const status = String(i8.budget_status || it.budget_status || "-").toUpperCase();
+      const badge = document.createElement("span");
+      badge.className = "status-badge " + verdictClass(status);
+      badge.textContent = status;
+      tdSt.appendChild(badge);
+      tr.appendChild(tdSt);
+
+      els.mcuMatrixBody.appendChild(tr);
+    });
   }
 
   function renderMcuEstimator(data) {
@@ -1284,28 +785,25 @@
       els.mcuSourceBadge.textContent = t("src_analytical");
       els.mcuSourceNote.textContent = t("src_note_analytical");
     }
+    els.mcuAnalyticalNote.toggleAttribute("hidden", src !== "analytical");
 
-    const headerParts = [
+    els.mcuSub.textContent = [
       target.name || est.target_id || "-",
       target.family || "",
       isNum(target.clock_mhz) ? target.clock_mhz + " MHz" : "",
       target.simd_note || "",
-    ].filter(Boolean);
-    els.mcuSub.textContent = headerParts.join(" | ");
+    ].filter(Boolean).join(" | ");
 
     renderMcuCard("Int8", est.int8, budget, target);
     renderMcuCard("Fp32", est.float32, budget, target);
+    renderMcuMatrix(data, est.target_id || "");
 
     const sz = stats.imgsz || (data.run && data.run.imgsz);
-    const sizeTxt = isNum(sz) ? sz + "x" + sz : "-";
-    const paramsTxt = isNum(stats.params) ? (stats.params / 1e6).toFixed(2) + "M" : "-";
-    const macsTxt = isNum(stats.macs_m) ? stats.macs_m.toFixed(2) + "M" : "-";
-    const onnxTxt = isNum(stats.onnx_mb) ? stats.onnx_mb.toFixed(2) + " MB" : "-";
     els.mcuModelStats.textContent = t("model_stats_fmt", {
-      size: sizeTxt,
-      params: paramsTxt,
-      macs: macsTxt,
-      onnx: onnxTxt,
+      size: isNum(sz) ? sz + "x" + sz : "-",
+      params: isNum(stats.params) ? (stats.params / 1e6).toFixed(2) + "M" : "-",
+      macs: isNum(stats.macs_m) ? stats.macs_m.toFixed(2) + "M" : "-",
+      onnx: isNum(stats.onnx_mb) ? stats.onnx_mb.toFixed(2) + " MB" : "-",
     });
   }
 
@@ -1314,14 +812,9 @@
     const bestEpoch = data.best ? data.best.epoch : -1;
     const lastEp = rows.length ? rows[rows.length - 1] : null;
     const sig = [
-      state.lang,
-      state.sortAsc ? "a" : "d",
-      state.tableLimit,
-      rows.length,
-      bestEpoch,
+      state.lang, state.sortAsc ? "a" : "d", state.tableLimit, rows.length, bestEpoch,
       lastEp ? lastEp.epoch + ":" + lastEp.train_loss + ":" + lastEp.map50 : "0",
     ].join("|");
-
     if (sig === state.lastTableSig) return;
     state.lastTableSig = sig;
     els.epochTableBody.textContent = "";
@@ -1349,17 +842,12 @@
     ordered.forEach(function (r) {
       const tr = document.createElement("tr");
       if (r.epoch === bestEpoch) tr.className = "is-best";
-      const cells = [
+      [
         r.epoch === bestEpoch ? t("best_tag", { ep: r.epoch }) : String(r.epoch),
-        fmtNum(r.train_loss, 4),
-        fmtNum(r.val_loss, 4),
-        fmtPct(r.precision),
-        fmtPct(r.recall),
-        fmtPct(r.f1),
-        fmtPct(r.map50),
-        fmtPct(r.map5095),
-      ];
-      cells.forEach(function (txt, idx) {
+        fmtNum(r.train_loss, 4), fmtNum(r.val_loss, 4),
+        fmtPct(r.precision), fmtPct(r.recall), fmtPct(r.f1),
+        fmtPct(r.map50), fmtPct(r.map5095),
+      ].forEach(function (txt, idx) {
         const td = document.createElement("td");
         if (idx > 0) td.className = "mono";
         td.textContent = txt;
@@ -1371,6 +859,7 @@
 
   function renderArtifacts(data) {
     const list = data.artifacts || [];
+    els.runtimeHintPillow.toggleAttribute("hidden", !state.pillowMissing);
     const sig = state.lang + "|" + String(data.artifacts_sig || "") + "|" + list.join(",");
     if (sig === state.lastArtifactsSig) return;
     state.lastArtifactsSig = sig;
@@ -1416,14 +905,11 @@
       profiles.forEach(function (p) {
         const opt = document.createElement("option");
         opt.value = p.id;
-        const clk = isNum(p.clock_mhz) ? " (" + p.clock_mhz + " MHz)" : "";
-        opt.textContent = p.name + clk;
+        opt.textContent = p.name + (isNum(p.clock_mhz) ? " (" + p.clock_mhz + " MHz)" : "");
         els.selTarget.appendChild(opt);
       });
     }
-    if (activeId && els.selTarget.value !== activeId) {
-      els.selTarget.value = activeId;
-    }
+    if (activeId && els.selTarget.value !== activeId) els.selTarget.value = activeId;
   }
 
   function renderRunOptions(activeRunValue) {
@@ -1432,17 +918,14 @@
     if (sig !== state.lastRunsSig) {
       state.lastRunsSig = sig;
       els.selRun.textContent = "";
-
       const demoGroup = document.createElement("optgroup");
       demoGroup.label = t("group_demo");
-      const o5 = document.createElement("option");
-      o5.value = "demo:yolov5n";
-      o5.textContent = t("demo_v5");
-      demoGroup.appendChild(o5);
-      const o8 = document.createElement("option");
-      o8.value = "demo:yolov8n";
-      o8.textContent = t("demo_v8");
-      demoGroup.appendChild(o8);
+      [["demo:yolov5n", t("demo_v5")], ["demo:yolov8n", t("demo_v8")]].forEach(function (pair) {
+        const opt = document.createElement("option");
+        opt.value = pair[0];
+        opt.textContent = pair[1];
+        demoGroup.appendChild(opt);
+      });
       els.selRun.appendChild(demoGroup);
 
       if (runs.length) {
@@ -1451,8 +934,7 @@
         runs.forEach(function (r) {
           const opt = document.createElement("option");
           opt.value = "run:" + r.run_id;
-          const ep = isNum(r.epochs_done) ? r.epochs_done : (isNum(r.epochs) ? r.epochs : 0);
-          opt.textContent = r.name + " (" + ep + " ep)";
+          opt.textContent = r.name + " (" + (isNum(r.epochs_done) ? r.epochs_done : (isNum(r.epochs) ? r.epochs : 0)) + " ep)";
           runGroup.appendChild(opt);
         });
         els.selRun.appendChild(runGroup);
@@ -1463,16 +945,57 @@
     }
   }
 
-  function activeRunKeyFromData(data) {
-    const run = data.run || {};
-    if (data.demo_mode || run.demo_mode) {
-      const arch = String(run.arch || "").toLowerCase();
-      const name = String(run.name || "").toLowerCase();
-      if (arch === "yolov8_v11" || name.indexOf("v8") >= 0) return "demo:yolov8n";
-      return "demo:yolov5n";
+  function renderCompareOptions(activeCompareId) {
+    const runs = state.runsCache || [];
+    const sig = state.lang + "|" + activeCompareId + "|" + runs.map(function (r) { return r.run_id + ":" + r.name; }).join("|");
+    if (sig !== state.lastCompareSig) {
+      state.lastCompareSig = sig;
+      els.selCompareRun.textContent = "";
+      const noneOpt = document.createElement("option");
+      noneOpt.value = "";
+      noneOpt.textContent = t("compare_none");
+      els.selCompareRun.appendChild(noneOpt);
+
+      const candidates = [
+        { id: "demo-yolov5n", label: t("demo_v5") },
+        { id: "demo-yolov8n", label: t("demo_v8") },
+      ];
+      runs.forEach(function (r) {
+        candidates.push({ id: r.run_id, label: r.name });
+      });
+
+      candidates.forEach(function (c) {
+        if (c.id === activeCompareId) return;
+        const opt = document.createElement("option");
+        opt.value = c.id;
+        opt.textContent = c.label;
+        els.selCompareRun.appendChild(opt);
+      });
     }
-    if (run.id) return "run:" + run.id;
-    return "";
+
+    if (state.compareRunId === activeCompareId) {
+      state.compareRunId = "";
+      state.baselineEpochs = [];
+    }
+    const valid = Array.from(els.selCompareRun.options).some(function (o) { return o.value === state.compareRunId; });
+    els.selCompareRun.value = valid ? state.compareRunId : "";
+    if (!valid && state.compareRunId) {
+      state.compareRunId = "";
+      state.baselineEpochs = [];
+    }
+  }
+
+  function renderBanners(data) {
+    const isDemo = Boolean(data.demo_mode || (data.run && data.run.demo_mode));
+    els.demoBanner.toggleAttribute("hidden", !isDemo);
+    if (isDemo) {
+      const spd = isNum(data.demo_speed) ? data.demo_speed : 1.0;
+      const spdText = Number.isInteger(spd) ? String(spd) : spd.toFixed(2).replace(/\.?0+$/, "");
+      els.demoBannerDesc.textContent = t("demo_banner_desc", { speed: spdText });
+      els.btnDemoSpeed1x.setAttribute("aria-pressed", Math.abs(spd - 1.0) < 0.05 ? "true" : "false");
+      els.btnDemoSpeed3x.setAttribute("aria-pressed", Math.abs(spd - 3.0) < 0.05 ? "true" : "false");
+    }
+    els.lanBanner.toggleAttribute("hidden", data.allow_lan !== true);
   }
 
   function renderAll(data) {
@@ -1509,8 +1032,7 @@
     els.progressBar.setAttribute("aria-valuenow", String(done));
     els.progressFill.style.width = pct.toFixed(1) + "%";
 
-    const locale = state.lang === "id" ? "id-ID" : "en-US";
-    const timeStr = new Date().toLocaleTimeString(locale, { hour12: false });
+    const timeStr = new Date().toLocaleTimeString(state.lang === "id" ? "id-ID" : "en-US", { hour12: false });
     const elapsedS = isNum(status.elapsed_s) ? status.elapsed_s : data.elapsed_s;
     const timingParts = [t("updated_fmt", { time: timeStr })];
     if (isNum(elapsedS)) timingParts.push(t("elapsed_fmt", { s: elapsedS.toFixed(1) }));
@@ -1521,13 +1043,8 @@
     els.statusSubtitle.textContent = msg;
     els.progressStateText.textContent = msg;
 
-    if (st === "failed" || st === "error") {
-      els.errorBanner.classList.remove("hidden");
-      els.errorDetail.textContent = msg;
-    } else {
-      els.errorBanner.classList.add("hidden");
-    }
-
+    els.errorBanner.classList.toggle("hidden", st !== "failed" && st !== "error");
+    if (st === "failed" || st === "error") els.errorDetail.textContent = msg;
     els.emptyState.classList.toggle("hidden", done > 0 || st === "failed" || st === "error");
 
     const latest = data.latest;
@@ -1553,32 +1070,30 @@
       els.kpiLossSub.textContent = t("gap_prefix") + "-";
     }
 
+    renderBanners(data);
     renderEnvironment(data);
     renderTargetOptions(data);
     renderRunOptions(activeRunKeyFromData(data));
+    renderCompareOptions(activeCompareIdFromData(data));
     renderSystemTelemetry(data);
-    renderTelemetryCanvas(data);
+    renderTelemetryChart(data);
     renderMcuEstimator(data);
     renderCharts(data);
     renderTable(data);
     renderArtifacts(data);
   }
 
+  /* Network & Exports */
   async function fetchJsonWithTimeout(url, options) {
     const ctrl = new AbortController();
-    const timer = setTimeout(function () {
-      ctrl.abort();
-    }, FETCH_TIMEOUT_MS);
+    const timer = setTimeout(function () { ctrl.abort(); }, FETCH_TIMEOUT_MS);
     try {
       const opts = Object.assign({ cache: "no-store", signal: ctrl.signal }, options || {});
       const resp = await fetch(url, opts);
       let body = null;
-      try {
-        body = await resp.json();
-      } catch (_) {}
+      try { body = await resp.json(); } catch (_) {}
       if (!resp.ok) {
-        const msg = (body && (body.error || body.message)) || ("HTTP " + resp.status);
-        const err = new Error(msg);
+        const err = new Error((body && (body.error || body.message)) || ("HTTP " + resp.status));
         err.status = resp.status;
         throw err;
       }
@@ -1588,12 +1103,17 @@
     }
   }
 
+  function errReason(err) {
+    return err && err.name === "AbortError" ? t("err_timeout") : ((err && err.message) || t("err_network"));
+  }
+
   async function refreshRunsList() {
     try {
       const res = await fetchJsonWithTimeout("/api/runs");
       if (res && Array.isArray(res.runs)) {
         state.runsCache = res.runs;
         renderRunOptions(state.lastData ? activeRunKeyFromData(state.lastData) : "");
+        renderCompareOptions(state.lastData ? activeCompareIdFromData(state.lastData) : "");
       }
     } catch (_) {}
   }
@@ -1609,8 +1129,7 @@
       }
     } catch (err) {
       els.errorBanner.classList.remove("hidden");
-      const reason = err && err.name === "AbortError" ? t("err_timeout") : ((err && err.message) || t("err_network"));
-      els.errorDetail.textContent = t("err_fetch", { reason: reason });
+      els.errorDetail.textContent = t("err_fetch", { reason: errReason(err) });
     } finally {
       state.inFlight = false;
     }
@@ -1627,40 +1146,74 @@
       await pollOnce();
     } catch (err) {
       els.errorBanner.classList.remove("hidden");
-      const reason = err && err.name === "AbortError" ? t("err_timeout") : ((err && err.message) || t("err_network"));
-      els.errorDetail.textContent = t("err_switch", { reason: reason });
+      els.errorDetail.textContent = t("err_switch", { reason: errReason(err) });
     }
   }
 
-  async function downloadChartPng() {
-    const ctrl = new AbortController();
-    const timer = setTimeout(function () {
-      ctrl.abort();
-    }, FETCH_TIMEOUT_MS);
+  async function postDemoControl(payload, label) {
     try {
-      const resp = await fetch("/api/chart.png", { cache: "no-store", signal: ctrl.signal });
-      if (resp.status === 501) {
-        showNotice(t("png_unavailable"));
+      await fetchJsonWithTimeout("/api/demo/control", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      showNotice(t("demo_ctrl_ok", { action: label }));
+      await pollOnce();
+    } catch (err) {
+      showNotice(t("demo_ctrl_err", { reason: errReason(err) }));
+    }
+  }
+
+  async function loadCompareRun(runId) {
+    state.compareRunId = runId;
+    if (!runId) {
+      state.baselineEpochs = [];
+      state.lastLossSig = "";
+      state.lastMetricsSig = "";
+      if (state.lastData) renderCharts(state.lastData);
+      return;
+    }
+    try {
+      const res = await fetchJsonWithTimeout("/api/compare?run_id=" + encodeURIComponent(runId));
+      state.baselineEpochs = (res && Array.isArray(res.epochs)) ? res.epochs : [];
+      state.lastLossSig = "";
+      state.lastMetricsSig = "";
+      if (state.lastData) renderCharts(state.lastData);
+    } catch (err) {
+      state.compareRunId = "";
+      state.baselineEpochs = [];
+      els.selCompareRun.value = "";
+      showNotice(t("compare_err", { reason: errReason(err) }));
+      state.lastLossSig = "";
+      state.lastMetricsSig = "";
+      if (state.lastData) renderCharts(state.lastData);
+    }
+  }
+
+  async function downloadBlob(url, filename, okKey, failKey, unavail501Key) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(function () { ctrl.abort(); }, FETCH_TIMEOUT_MS);
+    try {
+      const resp = await fetch(url, { cache: "no-store", signal: ctrl.signal });
+      if (resp.status === 501 && unavail501Key) {
+        state.pillowMissing = true;
+        els.runtimeHintPillow.toggleAttribute("hidden", false);
+        showNotice(t(unavail501Key));
         return;
       }
-      if (!resp.ok) {
-        throw new Error("HTTP " + resp.status);
-      }
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
       const blob = await resp.blob();
-      const url = URL.createObjectURL(blob);
+      const objUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = "mcu_yolo_training_chart.png";
+      a.href = objUrl;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(function () {
-        URL.revokeObjectURL(url);
-      }, 1500);
-      showNotice(t("png_saved"));
+      setTimeout(function () { URL.revokeObjectURL(objUrl); }, 1500);
+      showNotice(t(okKey));
     } catch (err) {
-      const reason = err && err.name === "AbortError" ? t("err_timeout") : ((err && err.message) || t("err_network"));
-      showNotice(t("png_failed", { reason: reason }));
+      showNotice(t(failKey, { reason: errReason(err) }));
     } finally {
       clearTimeout(timer);
     }
@@ -1674,23 +1227,17 @@
       const rect = canvas.getBoundingClientRect();
       if (!rect.width) return;
       const padL = 42;
-      const padR = 16;
-      const pw = Math.max(1, rect.width - padL - padR);
+      const pw = Math.max(1, rect.width - padL - 16);
       const ratio = Math.max(0, Math.min(1, (clientX - rect.left - padL) / pw));
       state.telTipIdx = Math.round(ratio * Math.max(0, hist.length - 1));
-      renderTelemetryCanvas(state.lastData);
+      renderTelemetryChart(state.lastData);
     }
-
-    canvas.addEventListener("pointermove", function (ev) {
-      pickClientX(ev.clientX);
-    });
-    canvas.addEventListener("click", function (ev) {
-      pickClientX(ev.clientX);
-    });
+    canvas.addEventListener("pointermove", function (ev) { pickClientX(ev.clientX); });
+    canvas.addEventListener("click", function (ev) { pickClientX(ev.clientX); });
     canvas.addEventListener("pointerleave", function (ev) {
       if (ev.pointerType === "mouse") {
         state.telTipIdx = null;
-        if (state.lastData) renderTelemetryCanvas(state.lastData);
+        if (state.lastData) renderTelemetryChart(state.lastData);
       }
     });
     canvas.addEventListener("keydown", function (ev) {
@@ -1698,44 +1245,43 @@
       if (!hist.length) return;
       if (ev.key === "ArrowLeft") {
         ev.preventDefault();
-        const cur = isNum(state.telTipIdx) ? state.telTipIdx : hist.length - 1;
-        state.telTipIdx = Math.max(0, cur - 1);
-        renderTelemetryCanvas(state.lastData);
+        state.telTipIdx = Math.max(0, (isNum(state.telTipIdx) ? state.telTipIdx : hist.length - 1) - 1);
+        renderTelemetryChart(state.lastData);
       } else if (ev.key === "ArrowRight") {
         ev.preventDefault();
-        const cur = isNum(state.telTipIdx) ? state.telTipIdx : hist.length - 1;
-        state.telTipIdx = Math.min(hist.length - 1, cur + 1);
-        renderTelemetryCanvas(state.lastData);
+        state.telTipIdx = Math.min(hist.length - 1, (isNum(state.telTipIdx) ? state.telTipIdx : hist.length - 1) + 1);
+        renderTelemetryChart(state.lastData);
       } else if (ev.key === "Escape") {
         state.telTipIdx = null;
-        renderTelemetryCanvas(state.lastData);
+        renderTelemetryChart(state.lastData);
       }
     });
-
     if (typeof ResizeObserver === "function") {
-      const ro = new ResizeObserver(function () {
-        if (state.activeTelMetric && state.lastData) {
-          renderTelemetryCanvas(state.lastData);
-        }
-      });
-      ro.observe(els.telCanvasWrap);
+      new ResizeObserver(function () {
+        if (state.activeTelMetric && state.lastData) renderTelemetryChart(state.lastData);
+      }).observe(els.telCanvasWrap);
     }
   }
 
   function startPolling() {
     if (state.timerId !== null) clearInterval(state.timerId);
     state.timerId = setInterval(function () {
-      if (!state.paused && !document.hidden) {
-        pollOnce();
-      }
+      if (!state.paused && !document.hidden) pollOnce();
     }, POLL_MS);
   }
 
   /* Event Bindings */
+  els.btnGuide.addEventListener("click", openOnboardingModal);
+  els.btnOnboardClose.addEventListener("click", closeOnboardingModal);
+  els.btnOnboardStart.addEventListener("click", closeOnboardingModal);
+  els.onboardModal.addEventListener("click", function (ev) {
+    if (ev.target === els.onboardModal) closeOnboardingModal();
+  });
+
   els.btnPause.addEventListener("click", function () {
     state.paused = !state.paused;
     els.btnPause.setAttribute("aria-pressed", state.paused ? "true" : "false");
-    els.btnPause.textContent = state.paused ? t("btn_resume") : t("btn_pause");
+    els.lblPause.textContent = state.paused ? t("btn_resume") : t("btn_pause");
   });
 
   els.btnRefresh.addEventListener("click", function () {
@@ -1743,8 +1289,16 @@
     pollOnce();
   });
 
+  els.btnExportCsv.addEventListener("click", function () {
+    downloadBlob("/api/export.csv", "epochs.csv", "csv_saved", "csv_failed", null);
+  });
+
+  els.btnExportReport.addEventListener("click", function () {
+    downloadBlob("/api/report.md", "training_report.md", "report_saved", "report_failed", null);
+  });
+
   els.btnDownloadPng.addEventListener("click", function () {
-    downloadChartPng();
+    downloadBlob("/api/chart.png", "mcu_yolo_training_chart.png", "png_saved", "png_failed", "png_unavailable");
   });
 
   els.btnToggleAll.addEventListener("click", function () {
@@ -1765,41 +1319,43 @@
     });
   });
 
-  els.btnLangEn.addEventListener("click", function () {
-    applyLang("en");
+  document.querySelectorAll(".btn-help").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const boxId = btn.getAttribute("aria-controls");
+      const box = boxId ? byId(boxId) : null;
+      if (!box) return;
+      const expanded = btn.getAttribute("aria-expanded") === "true";
+      btn.setAttribute("aria-expanded", expanded ? "false" : "true");
+      box.toggleAttribute("hidden", expanded);
+    });
   });
 
-  els.btnLangId.addEventListener("click", function () {
-    applyLang("id");
-  });
-
-  els.btnTheme.addEventListener("click", function () {
-    applyTheme(state.theme === "dark" ? "light" : "dark");
-  });
-
+  els.btnLangEn.addEventListener("click", function () { applyLang("en"); });
+  els.btnLangId.addEventListener("click", function () { applyLang("id"); });
+  els.btnTheme.addEventListener("click", function () { applyTheme(state.theme === "dark" ? "light" : "dark"); });
   els.btnCloseNotice.addEventListener("click", hideNotice);
+
+  els.btnDemoRestart.addEventListener("click", function () { postDemoControl({ action: "restart" }, t("btn_demo_restart")); });
+  els.btnDemoSpeed1x.addEventListener("click", function () { postDemoControl({ action: "speed", speed: 1 }, "1x"); });
+  els.btnDemoSpeed3x.addEventListener("click", function () { postDemoControl({ action: "speed", speed: 3 }, "3x"); });
+  els.btnDemoFinish.addEventListener("click", function () { postDemoControl({ action: "finish" }, t("btn_demo_finish")); });
 
   els.selRun.addEventListener("change", function () {
     const val = els.selRun.value || "";
-    const optText = els.selRun.options[els.selRun.selectedIndex]
-      ? els.selRun.options[els.selRun.selectedIndex].textContent
-      : val;
-    if (val.indexOf("demo:") === 0) {
-      const profile = val.slice(5);
-      postSelection("/api/run/select", { demo: true, profile: profile }, "switch_ok_run", optText);
-    } else if (val.indexOf("run:") === 0) {
-      const runId = val.slice(4);
-      postSelection("/api/run/select", { run_id: runId }, "switch_ok_run", optText);
-    }
+    const optText = els.selRun.options[els.selRun.selectedIndex] ? els.selRun.options[els.selRun.selectedIndex].textContent : val;
+    if (val.indexOf("demo:") === 0) postSelection("/api/run/select", { demo: true, profile: val.slice(5) }, "switch_ok_run", optText);
+    else if (val.indexOf("run:") === 0) postSelection("/api/run/select", { run_id: val.slice(4) }, "switch_ok_run", optText);
   });
 
   els.selTarget.addEventListener("change", function () {
     const targetId = els.selTarget.value || "";
     if (!targetId) return;
-    const optText = els.selTarget.options[els.selTarget.selectedIndex]
-      ? els.selTarget.options[els.selTarget.selectedIndex].textContent
-      : targetId;
+    const optText = els.selTarget.options[els.selTarget.selectedIndex] ? els.selTarget.options[els.selTarget.selectedIndex].textContent : targetId;
     postSelection("/api/target/select", { target_id: targetId }, "switch_ok_target", optText);
+  });
+
+  els.selCompareRun.addEventListener("change", function () {
+    loadCompareRun(els.selCompareRun.value || "");
   });
 
   els.btnLossDetail.addEventListener("click", function () {
@@ -1813,7 +1369,10 @@
   document.querySelectorAll("[data-tel-metric]").forEach(function (card) {
     card.addEventListener("click", function () {
       const m = card.getAttribute("data-tel-metric");
-      if (m) setTelMetric(m);
+      if (!m) return;
+      state.activeTelMetric = state.activeTelMetric === m ? null : m;
+      state.telTipIdx = null;
+      if (state.lastData) renderTelemetryChart(state.lastData);
     });
   });
 
@@ -1823,8 +1382,7 @@
       if (!m) return;
       state.activeTelMetric = m;
       state.telTipIdx = null;
-      updateTelDrawerButtons();
-      if (state.lastData) renderTelemetryCanvas(state.lastData);
+      if (state.lastData) renderTelemetryChart(state.lastData);
     });
   });
 
@@ -1849,25 +1407,23 @@
   });
 
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden && !state.paused) {
-      pollOnce();
-    }
+    if (!document.hidden && !state.paused) pollOnce();
   });
 
   document.addEventListener("keydown", function (ev) {
-    if (ev.key === "Escape") {
-      els.chartLoss.removeAttribute("data-tip-epoch");
-      els.chartMetrics.removeAttribute("data-tip-epoch");
-      const g1 = els.chartLoss.querySelector(".hover-guide");
-      const g2 = els.chartMetrics.querySelector(".hover-guide");
-      if (g1) g1.setAttribute("visibility", "hidden");
-      if (g2) g2.setAttribute("visibility", "hidden");
-      els.tooltipLoss.classList.add("hidden");
-      els.tooltipMetrics.classList.add("hidden");
-      if (state.telTipIdx !== null) {
-        state.telTipIdx = null;
-        if (state.lastData) renderTelemetryCanvas(state.lastData);
-      }
+    if (ev.key !== "Escape") return;
+    if (!els.onboardModal.hasAttribute("hidden")) {
+      closeOnboardingModal();
+      return;
+    }
+    closeAllHelpBoxes();
+    if (CHARTS) {
+      CHARTS.clearChartHover(els.chartLoss, els.tooltipLoss);
+      CHARTS.clearChartHover(els.chartMetrics, els.tooltipMetrics);
+    }
+    if (state.telTipIdx !== null) {
+      state.telTipIdx = null;
+      if (state.lastData) renderTelemetryChart(state.lastData);
     }
   });
 

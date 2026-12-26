@@ -11,16 +11,17 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from io import BytesIO
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import mcu_estimator, parsers, telemetry
+from . import chart_export, mcu_estimator, parsers, telemetry
 
 MAX_BODY_BYTES = 16 * 1024
 MAX_DRAIN_BYTES = 64 * 1024
 MAX_ARTIFACT_BYTES = 25 * 1024 * 1024
+MIN_DEMO_SPEED = 0.25
+MAX_DEMO_SPEED = 20.0
 LOOPBACK_NAMES = ("127.0.0.1", "localhost", "::1")
 DEMO_PROFILES = ("yolov5n", "yolov8n")
 DEFAULT_WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -29,17 +30,18 @@ PINNED_RUN_ID = "pinned"
 
 STATIC_WHITELIST: dict[str, str] = {
     "styles.css": "text/css; charset=utf-8",
+    "i18n.js": "application/javascript; charset=utf-8",
+    "charts.js": "application/javascript; charset=utf-8",
     "app.js": "application/javascript; charset=utf-8",
 }
-
 _PNG = "image/png"
 ARTIFACT_WHITELIST: dict[str, str] = dict(parsers.ARTIFACT_WHITELIST)
-
 CSP_HEADER = (
     "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
     "script-src 'self'; connect-src 'self'; object-src 'none'; "
     "base-uri 'none'; frame-ancestors 'none'"
 )
+_render_chart = chart_export.render_chart_png
 
 
 class _PayloadTooLarge(ValueError):
@@ -53,6 +55,10 @@ class _HttpError(Exception):
         super().__init__(message)
         self.status = status
         self.message = message
+
+
+def _clamp_speed(value: float) -> float:
+    return max(MIN_DEMO_SPEED, min(MAX_DEMO_SPEED, float(value)))
 
 
 def _client_allowed(client_ip: str, allow_lan: bool) -> bool:
@@ -73,9 +79,7 @@ def _split_host_port(netloc: str) -> tuple[str, str]:
     raw = netloc.strip().lower()
     if raw.startswith("["):
         end = raw.find("]")
-        if end < 0:
-            return raw, ""
-        return raw[1:end], raw[end + 2:] if raw[end + 1:end + 2] == ":" else ""
+        return (raw, "") if end < 0 else (raw[1:end], raw[end + 2:] if raw[end + 1:end + 2] == ":" else "")
     if raw.count(":") == 1:
         host, _, port = raw.partition(":")
         return host, port
@@ -105,142 +109,78 @@ def _strip_paths(entry: dict[str, Any]) -> dict[str, Any]:
 
 
 class _ActiveState:
-    """Thread-safe mutable selection: run directory, demo profile, MCU target, history."""
+    """Thread-safe mutable selection: run directory, demo profile, speed, MCU target, history."""
 
     def __init__(
-        self,
-        run_dir: Path | None,
-        demo: bool,
-        demo_profile: str,
-        target_id: str,
-        target_epochs: int | None,
+        self, run_dir: Path | None, demo: bool, demo_profile: str,
+        target_id: str, target_epochs: int | None, demo_speed: float = 1.0,
     ) -> None:
         self._lock = threading.RLock()
         self.history = telemetry.TelemetryHistory()
-        self.pinned_dir = run_dir
-        self.run_dir = run_dir
+        self.pinned_dir = self.run_dir = run_dir
         self.run_id = PINNED_RUN_ID if run_dir is not None else None
         self.demo_mode = bool(demo)
         self.demo_profile = demo_profile
+        self.demo_speed = _clamp_speed(demo_speed)
         self.target_id = target_id
         self.target_epochs = target_epochs
         self.simulator: Any = self._new_sim(demo_profile) if demo else None
 
     def _new_sim(self, profile: str) -> Any:
-        return parsers.DemoRunSimulator(profile=profile, target_epochs=self.target_epochs)
+        try:
+            return parsers.DemoRunSimulator(
+                profile=profile, target_epochs=self.target_epochs, speed_multiplier=self.demo_speed
+            )
+        except TypeError:
+            sim = parsers.DemoRunSimulator(profile=profile, target_epochs=self.target_epochs)
+            if hasattr(sim, "set_speed"):
+                sim.set_speed(self.demo_speed)
+            return sim
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
+            sim = self.simulator
+            speed = float(getattr(sim, "speed_multiplier", self.demo_speed)) if (self.demo_mode and sim is not None) else self.demo_speed
             return {
-                "run_dir": self.run_dir,
-                "run_id": self.run_id,
-                "demo_mode": self.demo_mode,
-                "demo_profile": self.demo_profile,
-                "target_id": self.target_id,
-                "simulator": self.simulator,
+                "run_dir": self.run_dir, "run_id": self.run_id, "demo_mode": self.demo_mode,
+                "demo_profile": self.demo_profile, "demo_speed": speed,
+                "target_id": self.target_id, "simulator": sim,
             }
 
     def set_demo(self, profile: str) -> None:
         with self._lock:
             self.simulator = self._new_sim(profile)
-            self.demo_mode = True
-            self.demo_profile = profile
-            self.run_dir = None
-            self.run_id = f"demo-{profile}"
+            self.demo_mode, self.demo_profile = True, profile
+            self.run_dir, self.run_id = None, f"demo-{profile}"
 
     def set_run(self, run_dir: Path | None, run_id: str | None) -> None:
         with self._lock:
-            self.simulator = None
-            self.demo_mode = False
-            self.run_dir = run_dir
-            self.run_id = run_id
+            self.simulator, self.demo_mode = None, False
+            self.run_dir, self.run_id = run_dir, run_id
 
     def set_target(self, target_id: str) -> None:
         with self._lock:
             self.target_id = target_id
 
-
-def _render_chart(epochs: list[dict[str, Any]], title: str) -> bytes:
-    """Render a 2-panel PNG (loss, mAP/F1). Raises RuntimeError if Pillow is missing."""
-    try:
-        from PIL import Image, ImageDraw, ImageFont
-    except ImportError as exc:
-        raise RuntimeError("Pillow is not installed. Install with: pip install -e .[charts]") from exc
-
-    def font(size: int) -> Any:
-        for name in ("DejaVuSans.ttf", "arial.ttf", "Arial.ttf", "Helvetica.ttc", "segoeui.ttf"):
-            try:
-                return ImageFont.truetype(name, size)
-            except OSError:
-                continue
-        return ImageFont.load_default()
-
-    def num(row: dict[str, Any], key: str) -> float | None:
-        val = row.get(key)
-        if isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val):
-            return float(val)
-        return None
-
-    def loss_of(row: dict[str, Any], prefix: str) -> float | None:
-        total = num(row, f"{prefix}_loss")
-        if total is not None:
-            return total
-        parts = [num(row, f"{prefix}_{k}") for k in ("box", "obj", "cls", "dfl")]
-        found = [p for p in parts if p is not None]
-        return sum(found) if found else None
-
-    width, height = 1600, 720
-    img = Image.new("RGB", (width, height), "#FFFFFF")
-    draw = ImageDraw.Draw(img)
-    f_title, f_axis, f_small = font(24), font(16), font(13)
-    draw.text((40, 20), f"{title} (epoch {len(epochs)})", font=f_title, fill="#0F172A")
-
-    panels = [
-        (40, 80, 780, 680, "Loss", [("Train", "#1D4ED8", lambda r: loss_of(r, "train")), ("Val", "#B45309", lambda r: loss_of(r, "val"))], False),
-        (820, 80, 1560, 680, "mAP / F1", [("mAP@0.5", "#15803D", lambda r: num(r, "map50")), ("mAP@0.5:0.95", "#1D4ED8", lambda r: num(r, "map5095")), ("F1", "#7E22CE", lambda r: num(r, "f1"))], True),
-    ]
-    for x0, y0, x1, y1, label, series, unit in panels:
-        draw.rounded_rectangle((x0, y0, x1, y1), radius=8, outline="#CBD5E1", width=2)
-        draw.text((x0 + 18, y0 + 12), label, font=f_axis, fill="#0F172A")
-        lx = x1 - 20
-        for name, color, _ in reversed(series):
-            tw = int(draw.textlength(name, font=f_small))
-            lx -= tw
-            draw.text((lx, y0 + 14), name, font=f_small, fill="#1E293B")
-            draw.rectangle((lx - 20, y0 + 16, lx - 8, y0 + 28), fill=color)
-            lx -= 36
-        px0, py0, px1, py1 = x0 + 60, y0 + 56, x1 - 24, y1 - 40
-        draw.line([(px0, py1), (px1, py1)], fill="#475569", width=2)
-        draw.line([(px0, py0), (px0, py1)], fill="#475569", width=2)
-        data = [[(row.get("epoch", i), fn(row)) for i, row in enumerate(epochs)] for _, _, fn in series]
-        values = [v for line in data for _, v in line if v is not None]
-        if not values:
-            draw.text((px0 + 20, py0 + 20), "Waiting for data", font=f_axis, fill="#475569")
-            continue
-        vmax = 1.0 if unit else max(values) * 1.05 or 1.0
-        vmin = 0.0
-        xs = [e for line in data for e, _ in line]
-        xmin, xmax = min(xs), max(max(xs), min(xs) + 1)
-        for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
-            gy = py1 - frac * (py1 - py0)
-            draw.line([(px0, gy), (px1, gy)], fill="#E2E8F0", width=1)
-            tick = vmin + frac * (vmax - vmin)
-            draw.text((x0 + 8, gy - 8), f"{tick:.2f}", font=f_small, fill="#475569")
-        draw.text((px0, py1 + 10), f"epoch {xmin}", font=f_small, fill="#475569")
-        draw.text((px1 - 70, py1 + 10), f"epoch {xmax}", font=f_small, fill="#475569")
-        for (_, color, _), line in zip(series, data):
-            pts = [
-                (px0 + (e - xmin) / (xmax - xmin) * (px1 - px0), py1 - (v - vmin) / (vmax - vmin) * (py1 - py0))
-                for e, v in line
-                if v is not None
-            ]
-            if len(pts) > 1:
-                draw.line(pts, fill=color, width=3)
-            for px, py in pts[-1:]:
-                draw.ellipse((px - 4, py - 4, px + 4, py + 4), fill=color)
-    buf = BytesIO()
-    img.save(buf, format="PNG", optimize=True)
-    return buf.getvalue()
+    def control_demo(self, action: Any, speed: Any = None) -> dict[str, Any]:
+        with self._lock:
+            if not self.demo_mode or self.simulator is None:
+                raise _HttpError(400, "Demo controls require demo mode")
+            sim = self.simulator
+            if action == "restart":
+                sim.restart()
+            elif action == "finish":
+                sim.jump_to_end()
+            elif action == "speed":
+                if isinstance(speed, bool) or not isinstance(speed, (int, float)) or not math.isfinite(speed):
+                    raise _HttpError(400, "speed must be a finite number between 0.25 and 20.0")
+                val = float(speed)
+                if val < MIN_DEMO_SPEED or val > MAX_DEMO_SPEED:
+                    raise _HttpError(400, "speed must be between 0.25 and 20.0")
+                self.demo_speed = float(sim.set_speed(val))
+            else:
+                raise _HttpError(400, "action must be one of: restart, finish, speed")
+            return {"ok": True, "action": action, "demo_speed": float(sim.speed_multiplier)}
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -253,18 +193,22 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: Any) -> None:
         return
 
-    # --- response helpers -------------------------------------------------
-    def _send(self, code: int, ctype: str, data: bytes, cache: str = "no-store", head: bool = False) -> None:
+    def _send(
+        self, code: int, ctype: str, data: bytes, cache: str = "no-store",
+        head: bool = False, extra_headers: dict[str, str] | None = None,
+    ) -> None:
         self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
-        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-        self.send_header("Content-Security-Policy", CSP_HEADER)
-        self.send_header("Cache-Control", cache)
+        for k, v in (
+            ("Content-Type", ctype), ("Content-Length", str(len(data))),
+            ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"),
+            ("Referrer-Policy", "no-referrer"), ("Cross-Origin-Resource-Policy", "same-origin"),
+            ("Permissions-Policy", "camera=(), microphone=(), geolocation=()"),
+            ("Content-Security-Policy", CSP_HEADER), ("Cache-Control", cache),
+        ):
+            self.send_header(k, v)
+        if extra_headers:
+            for key, val in extra_headers.items():
+                self.send_header(key, val)
         if self.close_connection:
             self.send_header("Connection", "close")
         self.end_headers()
@@ -278,22 +222,19 @@ class _Handler(BaseHTTPRequestHandler):
     def _drain_body(self) -> None:
         """Read and discard a bounded request body so Windows clients see the response, not a TCP RST."""
         raw = self.headers.get("Content-Length", "0")
-        length = int(raw) if raw.isascii() and raw.isdigit() else 0
-        remaining = min(length, MAX_DRAIN_BYTES)
+        remaining = min(int(raw) if raw.isascii() and raw.isdigit() else 0, MAX_DRAIN_BYTES)
         while remaining > 0:
             chunk = self.rfile.read(min(remaining, 8192))
             if not chunk:
                 break
             remaining -= len(chunk)
 
-    # --- guards -----------------------------------------------------------
     def _guard(self, post: bool) -> None:
         client_ip = self.client_address[0] if self.client_address else ""
         allow_lan = self.server.allow_lan
         if not _client_allowed(client_ip, allow_lan):
             raise _HttpError(403, "Client address not permitted")
-        host_hdr = self.headers.get("Host", "")
-        host, port = _split_host_port(host_hdr)
+        host, port = _split_host_port(self.headers.get("Host", ""))
         if not host or not _host_allowed(host, allow_lan):
             raise _HttpError(403, "Host header rejected")
         if not post:
@@ -303,8 +244,7 @@ class _Handler(BaseHTTPRequestHandler):
             parts = urlsplit(origin.strip())
             o_host, o_port = _split_host_port(parts.netloc)
             eff_o_port = o_port or ("443" if parts.scheme == "https" else "80")
-            eff_port = port or "80"
-            if parts.scheme not in ("http", "https") or o_host != host or eff_o_port != eff_port:
+            if parts.scheme not in ("http", "https") or o_host != host or eff_o_port != (port or "80"):
                 raise _HttpError(403, "Cross-origin request rejected")
         if not _mime_ok(self.headers.get("Content-Type", "")):
             raise _HttpError(415, "Content-Type must be application/json")
@@ -325,10 +265,8 @@ class _Handler(BaseHTTPRequestHandler):
             raise _HttpError(400, "JSON body must be an object")
         return obj
 
-    # --- dispatch ---------------------------------------------------------
     def _dispatch(self, method: str) -> None:
-        head = method == "HEAD"
-        post = method == "POST"
+        head, post = method == "HEAD", method == "POST"
         try:
             try:
                 self._guard(post)
@@ -338,10 +276,7 @@ class _Handler(BaseHTTPRequestHandler):
                     self.close_connection = True
                 raise
             path = urlsplit(self.path).path
-            if post:
-                self._handle_post(path)
-            else:
-                self._handle_get(path, head)
+            self._handle_post(path) if post else self._handle_get(path, head)
         except _PayloadTooLarge as exc:
             self._drain_body()
             self.close_connection = True
@@ -362,7 +297,6 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         self._dispatch("POST")
 
-    # --- GET --------------------------------------------------------------
     def _handle_get(self, path: str, head: bool) -> None:
         srv = self.server
         if path in ("/", "/index.html"):
@@ -381,6 +315,17 @@ class _Handler(BaseHTTPRequestHandler):
             return self._json(200, srv.build_runs(), head)
         if path == "/api/chart.png":
             return self._send_chart(head)
+        if path == "/api/export.csv":
+            data = chart_export.render_epochs_csv(srv.build_metrics()["epochs"]).encode("utf-8")
+            return self._send(200, "text/csv; charset=utf-8", data, head=head,
+                              extra_headers={"Content-Disposition": 'attachment; filename="epochs.csv"'})
+        if path == "/api/report.md":
+            data = chart_export.render_markdown_report(srv.build_metrics()).encode("utf-8")
+            return self._send(200, "text/markdown; charset=utf-8", data, head=head,
+                              extra_headers={"Content-Disposition": 'attachment; filename="training_report.md"'})
+        if path == "/api/compare":
+            rid = parse_qs(urlsplit(self.path).query).get("run_id", [""])[0]
+            return self._json(200, srv.get_compare_run(rid), head)
         if path.startswith("/artifacts/"):
             return self._send_artifact(unquote(path[len("/artifacts/"):]), head)
         raise _HttpError(404, "Not found")
@@ -391,8 +336,7 @@ class _Handler(BaseHTTPRequestHandler):
                 raise _HttpError(404, "Not found")
             resolved = fpath.resolve()
             resolved.relative_to(root)
-            st = resolved.stat()
-            if not resolved.is_file() or st.st_size > MAX_ARTIFACT_BYTES:
+            if not resolved.is_file() or resolved.stat().st_size > MAX_ARTIFACT_BYTES:
                 raise _HttpError(404, "Not found")
             data = resolved.read_bytes()
         except _HttpError:
@@ -410,36 +354,27 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _send_chart(self, head: bool) -> None:
         payload = self.server.build_metrics()
-        run = payload["run"]
-        epochs = payload["epochs"]
+        run, epochs = payload["run"], payload["epochs"]
         title = f"{run.get('name') or 'training run'} ({run.get('arch') or 'unknown'})"
         last = epochs[-1] if epochs else {}
-        sig = (
-            run.get("id"),
-            title,
-            len(epochs),
-            last.get("epoch"),
-            last.get("train_loss"),
-            last.get("val_loss"),
-            last.get("map50"),
-            last.get("map5095"),
-            last.get("f1"),
-        )
+        sig = (run.get("id"), title, len(epochs), last.get("epoch"), last.get("train_loss"),
+               last.get("val_loss"), last.get("map50"), last.get("map5095"), last.get("f1"))
         try:
             png = self.server.get_chart_png(sig, epochs, title)
         except RuntimeError as exc:
             return self._json(501, {"error": str(exc)}, head)
         self._send(200, _PNG, png, head=head)
 
-    # --- POST -------------------------------------------------------------
     def _handle_post(self, path: str) -> None:
         srv = self.server
-        if path not in ("/api/run/select", "/api/target/select"):
+        if path not in ("/api/run/select", "/api/target/select", "/api/demo/control"):
             self._drain_body()
             raise _HttpError(404, "Not found")
         body = self._read_json()
         if path == "/api/target/select":
             return self._json(200, srv.select_target(body.get("target_id")))
+        if path == "/api/demo/control":
+            return self._json(200, srv.control_demo(body))
         return self._json(200, srv.select_run(body))
 
 
@@ -450,18 +385,11 @@ class MonitorServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(
-        self,
-        host: str = "127.0.0.1",
-        port: int = 6007,
-        run_dir: Path | str | None = None,
-        runs_dir: Path | str | None = None,
-        target_epochs: int | None = 70,
-        target_id: str = "esp32-s3-n16r8",
-        demo: bool = False,
-        demo_profile: str = "yolov5n",
-        extra_profiles: list[dict[str, Any]] | None = None,
-        allow_lan: bool = False,
-        web_dir: Path | str | None = None,
+        self, host: str = "127.0.0.1", port: int = 6007, run_dir: Path | str | None = None,
+        runs_dir: Path | str | None = None, target_epochs: int | None = 70,
+        target_id: str = "esp32-s3-n16r8", demo: bool = False, demo_profile: str = "yolov5n",
+        demo_speed: float = 1.0, extra_profiles: list[dict[str, Any]] | None = None,
+        allow_lan: bool = False, web_dir: Path | str | None = None,
     ) -> None:
         if not allow_lan and host not in LOOPBACK_NAMES:
             raise ValueError(f"Refusing non-loopback bind {host!r} without allow_lan=True")
@@ -475,7 +403,7 @@ class MonitorServer(ThreadingHTTPServer):
         self.runs_dir = Path(runs_dir).resolve() if runs_dir is not None else None
         pinned = Path(run_dir).resolve() if run_dir is not None else None
         epochs = int(target_epochs) if target_epochs else None
-        self.state = _ActiveState(pinned, bool(demo), demo_profile, target_id, epochs)
+        self.state = _ActiveState(pinned, bool(demo), demo_profile, target_id, epochs, demo_speed=demo_speed)
         if pinned is None and not demo:
             found = self._discovered()
             if found:
@@ -483,6 +411,8 @@ class MonitorServer(ThreadingHTTPServer):
                 self.state.set_run(newest[1], newest[0].get("run_id"))
         self._est_lock = threading.Lock()
         self._est_cache: tuple[tuple[Any, ...], float, dict[str, Any]] | None = None
+        self._cmp_lock = threading.Lock()
+        self._cmp_cache: tuple[tuple[Any, ...], float, list[dict[str, Any]]] | None = None
         self._chart_lock = threading.Lock()
         self._chart_cache: tuple[tuple[Any, ...], bytes] | None = None
         self._closed = False
@@ -490,7 +420,6 @@ class MonitorServer(ThreadingHTTPServer):
             self.address_family = socket.AF_INET6
         super().__init__((host, port), _Handler)
 
-    # --- internals --------------------------------------------------------
     def _profile_ids(self) -> list[str]:
         return [str(p.get("id")) for p in mcu_estimator.list_profiles(self.extra_profiles)]
 
@@ -513,13 +442,11 @@ class MonitorServer(ThreadingHTTPServer):
         runs = self._discovered()
         pinned = self.state.pinned_dir
         if pinned is not None and all(p != pinned for _, p in runs):
-            entry = {"run_id": PINNED_RUN_ID, "name": pinned.name, "pinned": True}
-            runs.insert(0, (entry, pinned))
+            runs.insert(0, ({"run_id": PINNED_RUN_ID, "name": pinned.name, "pinned": True}, pinned))
         return runs
 
     def _estimate(self, target_id: str, run_dir: Path | None, imgsz: int) -> dict[str, Any]:
-        key = (target_id, str(run_dir), imgsz)
-        now = time.monotonic()
+        key, now = (target_id, str(run_dir), imgsz), time.monotonic()
         with self._est_lock:
             if self._est_cache and self._est_cache[0] == key and now - self._est_cache[1] < 2.0:
                 return self._est_cache[2]
@@ -528,6 +455,18 @@ class MonitorServer(ThreadingHTTPServer):
         )
         with self._est_lock:
             self._est_cache = (key, now, result)
+        return result
+
+    def _estimate_all(self, run_dir: Path | None, imgsz: int, demo_mode: bool) -> list[dict[str, Any]]:
+        key, now = (str(run_dir), imgsz, demo_mode), time.monotonic()
+        with self._cmp_lock:
+            if self._cmp_cache and self._cmp_cache[0] == key and now - self._cmp_cache[1] < 2.0:
+                return self._cmp_cache[2]
+        result = mcu_estimator.estimate_all_targets(
+            run_dir=run_dir, imgsz=imgsz, extra_profiles=self.extra_profiles or None
+        )
+        with self._cmp_lock:
+            self._cmp_cache = (key, now, result)
         return result
 
     def get_chart_png(self, sig: tuple[Any, ...], epochs: list[dict[str, Any]], title: str) -> bytes:
@@ -540,97 +479,100 @@ class MonitorServer(ThreadingHTTPServer):
             self._chart_cache = (sig, png)
         return png
 
-    # --- payload builders -------------------------------------------------
     def build_metrics(self) -> dict[str, Any]:
         snap = self.state.snapshot()
-        run_dir: Path | None = snap["run_dir"]
-        target_epochs = self.state.target_epochs
-        sim = snap["simulator"]
+        run_dir, sim, target_epochs = snap["run_dir"], snap["simulator"], self.state.target_epochs
         if snap["demo_mode"] and sim is not None:
-            parsed = dict(sim.snapshot())
-            parsed["name"] = sim.name
+            parsed = {**sim.snapshot(), "name": sim.name}
         elif run_dir is not None:
-            parsed = dict(parsers.parse_results_csv(run_dir, target_epochs=target_epochs))
-            parsed["name"] = run_dir.name
+            parsed = {**parsers.parse_results_csv(run_dir, target_epochs=target_epochs), "name": run_dir.name}
         else:
             parsed = {}
         epochs = list(parsed.get("epochs") or [])
-        status = parsed.get("status") if isinstance(parsed.get("status"), dict) else {}
+        raw_status = parsed.get("status") if isinstance(parsed.get("status"), dict) else {}
         status = {
-            "state": status.get("state", "waiting"),
-            "message": status.get("message", ""),
-            "progress_pct": status.get("progress_pct", 0.0),
-            "elapsed_s": status.get("elapsed_s"),
+            "state": raw_status.get("state", "waiting"), "message": raw_status.get("message", ""),
+            "progress_pct": raw_status.get("progress_pct", 0.0), "elapsed_s": raw_status.get("elapsed_s"),
         }
         imgsz = parsed.get("imgsz")
         imgsz_int = imgsz if isinstance(imgsz, int) and imgsz > 0 else 96
         run = {
-            "id": snap["run_id"],
-            "name": parsed.get("name") or "",
-            "path": run_dir.name if run_dir else None,
-            "arch": parsed.get("arch", "unknown"),
-            "imgsz": imgsz,
-            "target_epochs": parsed.get("target_epochs", target_epochs),
+            "id": snap["run_id"], "name": parsed.get("name") or "",
+            "path": run_dir.name if run_dir else None, "arch": parsed.get("arch", "unknown"),
+            "imgsz": imgsz, "target_epochs": parsed.get("target_epochs", target_epochs),
             "demo_mode": snap["demo_mode"],
         }
-        sys_info = telemetry.query_host_system(
-            workspace_dir=run_dir, runs_dir=self.runs_dir or run_dir
-        )
+        sys_info = telemetry.query_host_system(workspace_dir=run_dir, runs_dir=self.runs_dir or run_dir)
         gpu = telemetry.query_accelerator()
         history = self.state.history.record(sys_info, gpu)
         os_info = telemetry.detect_os()
         profiles = mcu_estimator.list_profiles(self.extra_profiles)
         profile = next((p for p in profiles if p.get("id") == snap["target_id"]), {})
-        estimate = self._estimate(snap["target_id"], None if snap["demo_mode"] else run_dir, imgsz_int)
+        eff_dir = None if snap["demo_mode"] else run_dir
+        estimate = self._estimate(snap["target_id"], eff_dir, imgsz_int)
+        comparison = self._estimate_all(eff_dir, imgsz_int, bool(snap["demo_mode"]))
         mcu_profile = {**(estimate.get("target") or profile), "budget_status": estimate.get("budget_status")}
         return {
             "environment": telemetry.build_environment(os_info, sys_info, gpu, parsed, mcu_profile),
-            "run": run,
-            "status": status,
-            "epochs": epochs,
-            "best": parsed.get("best"),
+            "run": run, "status": status, "epochs": epochs, "best": parsed.get("best"),
             "latest": parsed.get("latest") or (epochs[-1] if epochs else None),
-            "system": sys_info,
-            "gpu": gpu,
-            "telemetry_history": history,
-            "mcu_estimate": estimate,
-            "mcu_profiles": profiles,
+            "system": sys_info, "gpu": gpu, "telemetry_history": history,
+            "mcu_estimate": estimate, "mcu_comparison": comparison, "mcu_profiles": profiles,
             "artifacts": [] if snap["demo_mode"] else list(parsed.get("artifacts") or []),
-            "demo_mode": snap["demo_mode"],
-            "runtimes": telemetry.detect_runtimes(),
+            "demo_mode": snap["demo_mode"], "demo_speed": float(snap["demo_speed"]),
+            "allow_lan": bool(self.allow_lan), "runtimes": telemetry.detect_runtimes(),
         }
 
     def build_system(self) -> dict[str, Any]:
-        snap = self.state.snapshot()
-        run_dir = snap["run_dir"]
+        run_dir = self.state.snapshot()["run_dir"]
         os_info = telemetry.detect_os()
         sys_info = telemetry.query_host_system(workspace_dir=run_dir, runs_dir=self.runs_dir or run_dir)
         gpu = telemetry.query_accelerator()
         return {
-            "os": os_info,
-            "hardware": {"cpu": sys_info.get("cpu"), "ram": sys_info.get("ram")},
-            "accelerator": gpu,
-            "runtimes": telemetry.detect_runtimes(),
-            "storage": sys_info.get("storage"),
-            "system": sys_info,
-            "gpu": gpu,
+            "os": os_info, "hardware": {"cpu": sys_info.get("cpu"), "ram": sys_info.get("ram")},
+            "accelerator": gpu, "runtimes": telemetry.detect_runtimes(),
+            "storage": sys_info.get("storage"), "system": sys_info, "gpu": gpu,
         }
 
     def build_runs(self) -> dict[str, Any]:
         snap = self.state.snapshot()
         return {
             "runs": [_strip_paths(entry) for entry, _ in self._all_runs()],
-            "active_run_id": snap["run_id"],
-            "demo_mode": snap["demo_mode"],
+            "active_run_id": snap["run_id"], "demo_mode": snap["demo_mode"],
             "demo_profiles": list(DEMO_PROFILES),
         }
 
-    # --- mutations --------------------------------------------------------
+    def get_compare_run(self, run_id: str) -> dict[str, Any]:
+        """Return baseline epoch curves for a demo profile or discovered run_id."""
+        if not isinstance(run_id, str) or not run_id or "/" in run_id or "\\" in run_id or ".." in run_id or not RUN_ID_RE.match(run_id):
+            raise _HttpError(400, "Invalid run_id")
+        if run_id in ("demo-yolov5n", "demo-yolov8n"):
+            sim = parsers.DemoRunSimulator(profile=run_id.split("-", 1)[1], target_epochs=self.state.target_epochs)
+            sim.jump_to_end()
+            parsed = dict(sim.snapshot())
+            name, arch = sim.name, parsed.get("arch", sim.arch)
+            imgsz = parsed.get("imgsz", sim.imgsz)
+        else:
+            match = next(((e, p) for e, p in self._all_runs() if e.get("run_id") == run_id), None)
+            if match is None:
+                raise _HttpError(404, "Unknown run_id")
+            entry, rdir = match
+            parsed = dict(parsers.parse_results_csv(rdir, target_epochs=self.state.target_epochs))
+            name, arch, imgsz = entry.get("name") or rdir.name, parsed.get("arch", "unknown"), parsed.get("imgsz")
+        return {"ok": True, "run_id": run_id, "name": name, "arch": arch,
+                "imgsz": imgsz, "epochs": list(parsed.get("epochs") or [])}
+
     def select_target(self, target_id: Any) -> dict[str, Any]:
         if not isinstance(target_id, str) or target_id not in self._profile_ids():
             raise _HttpError(400, "Unknown target_id")
         self.state.set_target(target_id)
         return {"ok": True, "target_id": target_id}
+
+    def control_demo(self, body: dict[str, Any]) -> dict[str, Any]:
+        action = body.get("action")
+        if not isinstance(action, str):
+            raise _HttpError(400, "action must be a string")
+        return self.state.control_demo(action, body.get("speed"))
 
     def select_run(self, body: dict[str, Any]) -> dict[str, Any]:
         """Switch the active run. Only demo profiles or discovered run ids are accepted, never paths."""
@@ -660,8 +602,7 @@ class MonitorServer(ThreadingHTTPServer):
         return {"ok": True, "active_run_id": snap["run_id"], "demo_mode": snap["demo_mode"]}
 
     def handle_error(self, request: Any, client_address: Any) -> None:
-        exc = sys.exc_info()[1]
-        if isinstance(exc, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)):
+        if isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)):
             return
         super().handle_error(request, client_address)
 

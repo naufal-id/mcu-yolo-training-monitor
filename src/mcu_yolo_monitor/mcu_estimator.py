@@ -283,3 +283,37 @@ def estimate_for_target(
             "onnx_mb": round(onnx_bytes / (1024.0 * 1024.0), 2),
         },
     }
+
+
+def estimate_all_targets(
+    run_dir: str | Path | None = None,
+    imgsz: int = BASE_IMGSZ,
+    onnx_profile: dict[str, Any] | None = None,
+    ei_profile: dict[str, Any] | None = None,
+    extra_profiles: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Evaluate estimate_for_target across every built-in and custom MCU profile."""
+    results: list[dict[str, Any]] = []
+    for prof in list_profiles(extra_profiles):
+        est = estimate_for_target(
+            prof["id"],
+            run_dir=run_dir,
+            imgsz=imgsz,
+            onnx_profile=onnx_profile,
+            ei_profile=ei_profile,
+            extra_profiles=extra_profiles,
+        )
+        results.append({
+            "target_id": est["target_id"],
+            "name": prof["name"],
+            "family": prof["family"],
+            "clock_mhz": prof["clock_mhz"],
+            "source": est["source"],
+            "budget_status": est["budget_status"],
+            "int8": dict(est["int8"]),
+            "float32": {
+                "total_latency_ms": est["float32"]["total_latency_ms"],
+                "budget_status": est["float32"]["budget_status"],
+            },
+        })
+    return results

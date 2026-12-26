@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcu-yolo-training-monitor"
-version = "1.0.0"
+version = "1.1.0"
 description = "Cross-OS live YOLO training monitor with a multi-MCU latency, RAM and Flash estimator."
 readme = "README.md"
 license = { file = "LICENSE" }

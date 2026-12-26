@@ -58,6 +58,8 @@ class ServerTestBase(unittest.TestCase):
         cls.web.mkdir()
         (cls.web / "index.html").write_text("<!doctype html><title>t</title>", encoding="utf-8")
         (cls.web / "styles.css").write_text("body{}", encoding="utf-8")
+        (cls.web / "i18n.js").write_text("window.MTM_I18N={};", encoding="utf-8")
+        (cls.web / "charts.js").write_text("window.MTM_CHARTS={};", encoding="utf-8")
         (cls.web / "app.js").write_text("void 0;", encoding="utf-8")
         (cls.web / "private.txt").write_text("hidden", encoding="utf-8")
         cls.runs = cls.tmp / "runs"
@@ -219,9 +221,9 @@ class GuardTests(ServerTestBase):
         self.assertEqual(status, 404)
 
     def test_static_whitelist(self) -> None:
-        for name in ("styles.css", "app.js"):
+        for name in ("styles.css", "i18n.js", "charts.js", "app.js"):
             status, _, _ = self.request("GET", f"/static/{name}")
-            self.assertEqual(status, 200)
+            self.assertEqual(status, 200, name)
         for bad in ("private.txt", "index.html", "..%2fprivate.txt", "../index.html", "%2e%2e/index.html"):
             status, _, _ = self.request("GET", f"/static/{bad}")
             self.assertEqual(status, 404, bad)
@@ -238,9 +240,13 @@ class DemoApiTests(ServerTestBase):
         m = self.get_json("/api/metrics")
         for key in (
             "environment", "run", "status", "epochs", "best", "latest", "system", "gpu",
-            "telemetry_history", "mcu_estimate", "mcu_profiles", "artifacts", "demo_mode", "runtimes",
+            "telemetry_history", "mcu_estimate", "mcu_comparison", "mcu_profiles",
+            "artifacts", "demo_mode", "demo_speed", "allow_lan", "runtimes",
         ):
             self.assertIn(key, m)
+        self.assertEqual(len(m["mcu_comparison"]), 6)
+        self.assertIs(m["allow_lan"], False)
+        self.assertAlmostEqual(m["demo_speed"], 1.0)
         for key in ("os", "hardware", "device", "model"):
             self.assertIsInstance(m["environment"][key], dict, key)
         for key in ("id", "name", "path", "arch", "imgsz", "target_epochs", "demo_mode"):
@@ -315,6 +321,73 @@ class DemoApiTests(ServerTestBase):
     def test_demo_has_no_artifacts(self) -> None:
         status, _, _ = self.request("GET", "/artifacts/results.png")
         self.assertEqual(status, 404)
+
+    def test_export_csv(self) -> None:
+        status, headers, data = self.request("GET", "/api/export.csv")
+        self.assertEqual(status, 200)
+        self.assertIn("text/csv", headers["content-type"])
+        self.assertEqual(headers.get("content-disposition"), 'attachment; filename="epochs.csv"')
+        lines = data.decode("utf-8").strip().splitlines()
+        self.assertEqual(lines[0], "epoch,train_loss,val_loss,precision,recall,f1,map50,map5095,lr0")
+        self.assertGreaterEqual(len(lines), 2)
+        self.assertEqual(len(lines[1].split(",")), 9)
+
+    def test_report_md(self) -> None:
+        status, headers, data = self.request("GET", "/api/report.md")
+        self.assertEqual(status, 200)
+        self.assertIn("text/markdown", headers["content-type"])
+        self.assertEqual(headers.get("content-disposition"), 'attachment; filename="training_report.md"')
+        text = data.decode("utf-8")
+        self.assertIn("# MCU YOLO Training Report", text)
+        self.assertIn("## Multi-MCU Feasibility Table", text)
+        self.assertNotIn("\u2014", text)
+        self.assertNotIn("\u2013", text)
+
+    def test_compare_demo_and_validation(self) -> None:
+        data = self.get_json("/api/compare?run_id=demo-yolov8n")
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["run_id"], "demo-yolov8n")
+        self.assertEqual(data["arch"], "yolov8_v11")
+        self.assertEqual(len(data["epochs"]), self.srv.state.target_epochs)
+        for bad in ("", "run_id=", "run_id=../../etc/passwd", "run_id=a/b", "run_id=a%5cb"):
+            query = f"?{bad}" if bad else ""
+            status, _, _ = self.request("GET", f"/api/compare{query}")
+            self.assertEqual(status, 400, bad or "<empty>")
+        status, _, _ = self.request("GET", "/api/compare?run_id=deadbeef0000")
+        self.assertEqual(status, 404)
+
+    def test_demo_control(self) -> None:
+        try:
+            status, body = self.post_json("/api/demo/control", {"action": "speed", "speed": 3.0})
+            self.assertEqual(status, 200)
+            self.assertAlmostEqual(body["demo_speed"], 3.0)
+            self.assertAlmostEqual(self.get_json("/api/metrics")["demo_speed"], 3.0)
+
+            status, body = self.post_json("/api/demo/control", {"action": "finish"})
+            self.assertEqual(status, 200)
+            m = self.get_json("/api/metrics")
+            self.assertEqual(m["status"]["state"], "completed")
+            self.assertEqual(len(m["epochs"]), m["run"]["target_epochs"])
+
+            status, body = self.post_json("/api/demo/control", {"action": "restart"})
+            self.assertEqual(status, 200)
+            m = self.get_json("/api/metrics")
+            self.assertLess(len(m["epochs"]), m["run"]["target_epochs"])
+
+            for payload in (
+                {"action": "pause"},
+                {"action": 123},
+                {"action": "speed", "speed": 0.1},
+                {"action": "speed", "speed": 25.0},
+                {"action": "speed", "speed": True},
+                {"action": "speed", "speed": "fast"},
+                {"action": "speed"},
+            ):
+                status, _ = self.post_json("/api/demo/control", payload)
+                self.assertEqual(status, 400, repr(payload))
+        finally:
+            self.post_json("/api/demo/control", {"action": "speed", "speed": 1.0})
+            self.post_json("/api/demo/control", {"action": "restart"})
 
 
 class RunsApiTests(ServerTestBase):
@@ -396,6 +469,17 @@ class RunsApiTests(ServerTestBase):
         self.assertEqual(status, 200)
         self.assertFalse(body["demo_mode"])
         self.assertFalse(self.get_json("/api/metrics")["demo_mode"])
+
+    def test_compare_discovered_run_and_demo_control_rejected(self) -> None:
+        runs = self.get_json("/api/runs")["runs"]
+        run_id = next(e["run_id"] for e in runs if e["name"] == "v5_run")
+        data = self.get_json(f"/api/compare?run_id={run_id}")
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["run_id"], run_id)
+        self.assertEqual(data["arch"], "yolov5")
+        self.assertEqual(len(data["epochs"]), 3)
+        status, _ = self.post_json("/api/demo/control", {"action": "restart"})
+        self.assertEqual(status, 400)
 
 
 class PinnedRunTests(ServerTestBase):

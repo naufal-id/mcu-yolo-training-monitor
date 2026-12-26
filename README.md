@@ -3,14 +3,22 @@
 Cross-OS live YOLO training monitor with a multi-MCU latency, RAM, and Flash budget estimator and ONNX quantization helpers.
 Runs on Python stdlib alone with a zero-CDN bilingual (`EN` / `ID`) web dashboard, Light/Dark themes, and optional telemetry, chart, and ONNX extras.
 
+## Preview
+
+![MCU YOLO Training Monitor Light Mode](docs/assets/preview_light.png)
+
+![MCU YOLO Training Monitor Dark Mode](docs/assets/preview_dark.png)
+
 ## Features
 
 - **Pure-stdlib core:** Starts immediately with zero required third-party packages on Python `>=3.10`.
 - **Dual YOLO log parsing:** Reads both YOLOv5 (`metrics/mAP_0.5`, `train/obj_loss`) and Ultralytics YOLOv8/v11 (`metrics/mAP50(B)`, `train/dfl_loss`) `results.csv` files, plus `status.json` metadata.
 - **4-column Environment Strip:** Auto-detects **Model**, **Device** (selected MCU target), **OS**, and **Hardware** (CPU, RAM, storage, and CUDA / MPS / ROCm / DirectML / CPU accelerator).
 - **Multi-MCU budget estimator:** Compares `int8` and `float32` latency (`NN + DSP`), peak RAM, and Flash against 6 built-in targets or custom JSON profiles (`ei_profile.json` > `onnx_profile.json` > analytical baseline).
-- **Interactive zero-CDN Web UI:** Collapsible sections, interactive SVG loss/metric charts with persistent tooltips, 120-point host telemetry drawer, sortable epoch table, artifact gallery, `EN | ID` toggle, and WCAG 2.2 AA Light/Dark modes.
-- **Demo mode:** Built-in `yolov5n` (`96x96`) and `yolov8n` (`160x160`) simulators for exploring the dashboard without a GPU or dataset.
+- **Interactive zero-CDN Web UI:** Collapsible sections, First-Run Onboarding Guide (`? Guide`), per-section `?` EN/ID explainers, contextual Demo/LAN/analytical warning banners, interactive SVG loss/metric charts with persistent tooltips, Baseline Run dashed overlay on training curves, 120-point host telemetry drawer, sortable epoch table, artifact gallery, `EN | ID` toggle, and WCAG 2.2 AA Light/Dark modes.
+- **Compare All MCU Targets matrix:** Evaluates `int8` latency, peak RAM, Flash, and budget verdict across all built-in and custom MCU targets side by side.
+- **Pure-stdlib exports:** Download epoch metrics as CSV (`/api/export.csv`) and summary reports as Markdown (`/api/report.md`) with zero third-party dependencies.
+- **Demo mode & replay controls:** Built-in `yolov5n` (`96x96`) and `yolov8n` (`160x160`) simulators with `Restart`, `1x`/`3x` speed toggle, `Jump to End`, and `--demo-speed` CLI flag for exploring the dashboard without a GPU or dataset.
 - **ONNX helper CLI:** In-head `norm01` patching with `Clip(0, 1)` before `Concat` (prevents Edge Impulse BYOM int8 probability collapse), static model profiling, and deterministic calibration `.npy` generation.
 - **Low-resolution hyperparameters:** Includes `configs/hyp_lowres.yaml` tuned for `96x96` to `160x160` YOLOv5 training.
 
@@ -53,7 +61,7 @@ Installed CLI commands:
 
 ```bash
 # Start interactive demo dashboard (default: http://127.0.0.1:6007/)
-mcu-train-monitor --demo
+mcu-train-monitor --demo --demo-speed 1
 
 # Inspect OS, CPU, RAM, storage, accelerators, runtimes, and MCU targets
 mcu-train-monitor doctor
@@ -62,7 +70,7 @@ mcu-train-monitor doctor
 mcu-train-monitor --run-dir runs/exp01 --target stm32h7
 
 # Monitor multiple runs under a root directory with a custom MCU profile
-mcu-train-monitor --runs-dir runs --profile-json configs/my_mcu.json --port 6007
+mcu-train-monitor --runs-dir runs --profile-json configs/custom_mcu_example.json --port 6007
 
 # Patch a YOLOv5 ONNX model for Edge Impulse BYOM int8 (xywh 0..1 + Clip before Concat)
 mcu-train-monitor patch-onnx --input model.onnx --output model_norm01.onnx --imgsz 96
@@ -94,6 +102,8 @@ Run the unit tests and JS syntax check (no GPU or physical MCU required):
 
 ```bash
 python -m unittest discover -s tests -v
+node --check src/mcu_yolo_monitor/web/i18n.js
+node --check src/mcu_yolo_monitor/web/charts.js
 node --check src/mcu_yolo_monitor/web/app.js
 ```
 

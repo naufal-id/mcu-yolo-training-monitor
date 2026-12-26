@@ -319,7 +319,7 @@ class DemoRunSimulator:
 
     def __init__(
         self, profile: str = "yolov5n", target_epochs: int | None = None, seconds_per_epoch: float = 2.0,
-        clock: Callable[[], float] = time.monotonic,
+        clock: Callable[[], float] = time.monotonic, speed_multiplier: float = 1.0,
     ) -> None:
         key = str(profile).lower()
         if key not in _DEMO_PROFILES:
@@ -331,13 +331,35 @@ class DemoRunSimulator:
         self.imgsz: int = self._cfg["imgsz"]
         self.target_epochs = _pos_int(target_epochs) or self._cfg["epochs"]
         self.seconds_per_epoch = max(0.05, float(seconds_per_epoch))
+        self.speed_multiplier = max(0.25, min(20.0, float(speed_multiplier)))
         self._clock = clock
-        self._t0 = clock()
+        self._base_elapsed = 0.0
+        self._seg_t0 = clock()
+        self._t0 = self._seg_t0
         self._cache: dict[int, dict[str, Any]] = {}
 
+    def _sim_elapsed(self) -> float:
+        return self._base_elapsed + max(0.0, self._clock() - self._seg_t0) * self.speed_multiplier
+
+    def set_speed(self, multiplier: float) -> float:
+        """Update playback speed multiplier (0.25x..20.0x) without jumping elapsed progress."""
+        new_speed = max(0.25, min(20.0, float(multiplier)))
+        now = self._clock()
+        self._base_elapsed = self._base_elapsed + max(0.0, now - self._seg_t0) * self.speed_multiplier
+        self._seg_t0 = now
+        self.speed_multiplier = new_speed
+        return new_speed
+
+    def jump_to_end(self) -> None:
+        """Advance synthetic replay immediately to the final epoch."""
+        self._base_elapsed = self.target_epochs * self.seconds_per_epoch
+        self._seg_t0 = self._clock()
+
     def restart(self) -> None:
-        """Replay from the first epoch."""
-        self._t0 = self._clock()
+        """Replay from the first epoch while preserving speed_multiplier."""
+        self._base_elapsed = 0.0
+        self._seg_t0 = self._clock()
+        self._t0 = self._seg_t0
 
     def _epoch_row(self, epoch: int) -> dict[str, Any]:
         cached = self._cache.get(epoch)
@@ -376,7 +398,7 @@ class DemoRunSimulator:
 
     def snapshot(self) -> dict[str, Any]:
         """Return the run payload for the current moment (same shape as `parse_results_csv`)."""
-        elapsed = max(0.0, self._clock() - self._t0)
+        elapsed = self._sim_elapsed()
         done = min(self.target_epochs, 1 + int(elapsed / self.seconds_per_epoch))
         rows = [self._epoch_row(e) for e in range(1, done + 1)]
         finished = done >= self.target_epochs

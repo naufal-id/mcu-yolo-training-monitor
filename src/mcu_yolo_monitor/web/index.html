@@ -39,39 +39,150 @@
         </div>
 
         <nav class="toolbar" aria-label="Dashboard controls">
-          <button id="btnPause" type="button" class="btn" aria-pressed="false" data-i18n="btn_pause">Pause Polling</button>
-          <button id="btnRefresh" type="button" class="btn" data-i18n="btn_refresh">Refresh</button>
-          <button id="btnDownloadPng" type="button" class="btn" data-i18n="btn_png">Export PNG</button>
-          <button id="btnToggleAll" type="button" class="btn" aria-pressed="false" data-i18n="btn_collapse_all">Collapse All</button>
+          <button id="btnGuide" type="button" class="btn">
+            <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"></path>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span data-i18n="btn_guide">Guide</span>
+          </button>
+
+          <button id="btnPause" type="button" class="btn" aria-pressed="false">
+            <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="4" width="4" height="16"></rect>
+              <rect x="14" y="4" width="4" height="16"></rect>
+            </svg>
+            <span id="lblPause" data-i18n="btn_pause">Pause Polling</span>
+          </button>
+
+          <button id="btnRefresh" type="button" class="btn">
+            <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+            </svg>
+            <span data-i18n="btn_refresh">Refresh</span>
+          </button>
+
+          <button id="btnExportCsv" type="button" class="btn">
+            <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="8" y1="13" x2="16" y2="13"></line>
+              <line x1="8" y1="17" x2="16" y2="17"></line>
+            </svg>
+            <span data-i18n="btn_csv">Export CSV</span>
+          </button>
+
+          <button id="btnExportReport" type="button" class="btn">
+            <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <polyline points="12 12 12 18"></polyline>
+              <polyline points="9 15 12 18 15 15"></polyline>
+            </svg>
+            <span data-i18n="btn_report">Export Report</span>
+          </button>
+
+          <button id="btnDownloadPng" type="button" class="btn">
+            <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <polyline points="21 15 16 10 5 21"></polyline>
+            </svg>
+            <span data-i18n="btn_png">Export PNG</span>
+          </button>
+
+          <button id="btnToggleAll" type="button" class="btn" aria-pressed="false">
+            <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="7 15 12 20 17 15"></polyline>
+              <polyline points="7 9 12 4 17 9"></polyline>
+            </svg>
+            <span id="lblToggleAll" data-i18n="btn_collapse_all">Collapse All</span>
+          </button>
 
           <div class="seg-group" role="group" aria-label="Language switch">
             <button id="btnLangEn" type="button" class="seg-btn" data-lang="en" aria-pressed="true">EN</button>
             <button id="btnLangId" type="button" class="seg-btn" data-lang="id" aria-pressed="false">ID</button>
           </div>
 
-          <button id="btnTheme" type="button" class="btn" aria-pressed="false" data-i18n="btn_theme_dark">Dark Mode</button>
+          <button id="btnTheme" type="button" class="btn" aria-pressed="false">
+            <svg id="icoThemeMoon" class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <svg id="icoThemeSun" class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+            <span id="lblTheme" data-i18n="btn_theme_dark">Dark Mode</span>
+          </button>
         </nav>
       </div>
     </header>
 
     <section class="env-strip" aria-label="Detected environment">
       <div class="env-card">
-        <div class="env-k" data-i18n="env_model">Model</div>
+        <div class="env-k-row">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+            <line x1="12" y1="22.08" x2="12" y2="12"></line>
+          </svg>
+          <span class="env-k" data-i18n="env_model">Model</span>
+        </div>
         <div id="envModelVal" class="env-v mono">-</div>
         <div id="envModelSub" class="env-s">-</div>
       </div>
+
       <div class="env-card">
-        <div class="env-k" data-i18n="env_device">Device</div>
+        <div class="env-k-row">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+            <rect x="9" y="9" width="6" height="6"></rect>
+            <line x1="9" y1="1" x2="9" y2="4"></line>
+            <line x1="15" y1="1" x2="15" y2="4"></line>
+            <line x1="9" y1="20" x2="9" y2="23"></line>
+            <line x1="15" y1="20" x2="15" y2="23"></line>
+            <line x1="20" y1="9" x2="23" y2="9"></line>
+            <line x1="20" y1="14" x2="23" y2="14"></line>
+            <line x1="1" y1="9" x2="4" y2="9"></line>
+            <line x1="1" y1="14" x2="4" y2="14"></line>
+          </svg>
+          <span class="env-k" data-i18n="env_device">Device</span>
+        </div>
         <div id="envDeviceVal" class="env-v mono">-</div>
         <div id="envDeviceSub" class="env-s">-</div>
       </div>
+
       <div class="env-card">
-        <div class="env-k" data-i18n="env_os">OS</div>
+        <div class="env-k-row">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="4 17 10 11 4 5"></polyline>
+            <line x1="12" y1="19" x2="20" y2="19"></line>
+          </svg>
+          <span class="env-k" data-i18n="env_os">OS</span>
+        </div>
         <div id="envOsVal" class="env-v mono">-</div>
         <div id="envOsSub" class="env-s">-</div>
       </div>
+
       <div class="env-card">
-        <div class="env-k" data-i18n="env_hardware">Hardware</div>
+        <div class="env-k-row">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="8" rx="2"></rect>
+            <rect x="2" y="14" width="20" height="8" rx="2"></rect>
+            <line x1="6" y1="6" x2="6.01" y2="6"></line>
+            <line x1="6" y1="18" x2="6.01" y2="18"></line>
+          </svg>
+          <span class="env-k" data-i18n="env_hardware">Hardware</span>
+        </div>
         <div id="envHwVal" class="env-v mono">-</div>
         <div id="envHwSub" class="env-s">-</div>
       </div>
@@ -79,28 +190,68 @@
 
     <main id="mainContent" class="main-content" tabindex="-1">
       <div id="errorBanner" class="state-banner is-error hidden" role="alert">
-        <strong id="errorTitle" data-i18n="err_prefix">Error:</strong>
-        <span id="errorDetail"></span>
+        <div class="banner-copy">
+          <strong id="errorTitle" data-i18n="err_prefix">Error:</strong>
+          <span id="errorDetail"></span>
+        </div>
       </div>
 
       <div id="noticeBanner" class="state-banner is-info hidden" role="status">
-        <span id="noticeDetail"></span>
+        <span id="noticeDetail" class="banner-copy"></span>
         <button id="btnCloseNotice" type="button" class="btn btn-sm" data-i18n="btn_dismiss">Dismiss</button>
+      </div>
+
+      <div id="demoBanner" class="state-banner is-warn" role="status" hidden>
+        <div class="banner-copy">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+          <div class="banner-text">
+            <strong data-i18n="demo_banner_title">Synthetic Demo Mode Active</strong>
+            <span id="demoBannerDesc">Displaying simulated YOLO training curves for preview. Speed: 1x.</span>
+          </div>
+        </div>
+        <div class="banner-actions">
+          <button id="btnDemoRestart" type="button" class="btn btn-sm" data-i18n="btn_demo_restart">Restart</button>
+          <button id="btnDemoSpeed1x" type="button" class="btn btn-sm" aria-pressed="true" data-i18n="btn_demo_speed_1x">1x</button>
+          <button id="btnDemoSpeed3x" type="button" class="btn btn-sm" aria-pressed="false" data-i18n="btn_demo_speed_3x">3x</button>
+          <button id="btnDemoFinish" type="button" class="btn btn-sm" data-i18n="btn_demo_finish">Finish Now</button>
+        </div>
+      </div>
+
+      <div id="lanBanner" class="state-banner is-warn" role="alert" hidden>
+        <div class="banner-copy">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <span id="lanBannerText" data-i18n="lan_banner_text">Caution: --allow-lan is active. This monitor is reachable from other devices on your local network.</span>
+        </div>
       </div>
 
       <section class="panel-card" data-sec-card="status">
         <div class="panel-head">
           <div class="head-copy">
-            <h2 class="panel-title" data-i18n="sec_status">Training Status</h2>
+            <div class="title-inline">
+              <svg class="ico ico-sm sec-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="22 12 18 12 15 20 9 4 6 12 2 12"></polyline>
+              </svg>
+              <h2 class="panel-title" data-i18n="sec_status">Training Status</h2>
+            </div>
             <p id="progressTiming" class="panel-sub">-</p>
           </div>
           <div class="sec-actions">
             <span id="progressPctBadge" class="inline-pill mono">0.0%</span>
+            <button type="button" class="btn-help" data-help="status" aria-controls="helpBoxStatus" aria-expanded="false" aria-label="Toggle help for Training Status">?</button>
             <button type="button" class="btn-collapse" data-sec="status" aria-controls="secBodyStatus" aria-expanded="true">
               <span class="collapse-label">Collapse</span>
             </button>
           </div>
         </div>
+        <div id="helpBoxStatus" class="help-box" hidden data-i18n="help_status"></div>
         <div id="secBodyStatus" class="sec-body">
           <div class="progress-head">
             <span id="progressLabel" class="progress-label mono">Epoch 0 / 0 (0.0%)</span>
@@ -119,15 +270,24 @@
       <section class="panel-card" data-sec-card="kpis">
         <div class="panel-head">
           <div class="head-copy">
-            <h2 class="panel-title" data-i18n="sec_kpis">Model KPIs</h2>
+            <div class="title-inline">
+              <svg class="ico ico-sm sec-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <circle cx="12" cy="12" r="6"></circle>
+                <circle cx="12" cy="12" r="2"></circle>
+              </svg>
+              <h2 class="panel-title" data-i18n="sec_kpis">Model KPIs</h2>
+            </div>
             <p class="panel-sub" data-i18n="sec_kpis_sub">Latest epoch validation metrics and train/validation generalization gap.</p>
           </div>
           <div class="sec-actions">
+            <button type="button" class="btn-help" data-help="kpis" aria-controls="helpBoxKpis" aria-expanded="false" aria-label="Toggle help for Model KPIs">?</button>
             <button type="button" class="btn-collapse" data-sec="kpis" aria-controls="secBodyKpis" aria-expanded="true">
               <span class="collapse-label">Collapse</span>
             </button>
           </div>
         </div>
+        <div id="helpBoxKpis" class="help-box" hidden data-i18n="help_kpis"></div>
         <div id="secBodyKpis" class="sec-body">
           <div class="kpi-grid">
             <article class="kpi-card">
@@ -157,16 +317,28 @@
       <section class="panel-card" data-sec-card="charts">
         <div class="panel-head">
           <div class="head-copy">
-            <h2 class="panel-title" data-i18n="sec_charts">Training Curves</h2>
+            <div class="title-inline">
+              <svg class="ico ico-sm sec-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                <polyline points="17 6 23 6 23 12"></polyline>
+              </svg>
+              <h2 class="panel-title" data-i18n="sec_charts">Training Curves</h2>
+            </div>
             <p class="panel-sub" data-i18n="sec_charts_sub">Hover, tap, or focus a chart and press ArrowLeft / ArrowRight / Escape to inspect epochs.</p>
           </div>
           <div class="sec-actions">
+            <label class="ctrl-compare" for="selCompareRun">
+              <span class="ctrl-label-inline" data-i18n="label_compare">Compare Run</span>
+              <select id="selCompareRun" class="ctrl-select ctrl-select-sm" aria-label="Select baseline run to compare"></select>
+            </label>
             <button id="btnLossDetail" type="button" class="btn btn-sm" aria-pressed="false" data-i18n="btn_loss_components">Show Components</button>
+            <button type="button" class="btn-help" data-help="charts" aria-controls="helpBoxCharts" aria-expanded="false" aria-label="Toggle help for Training Curves">?</button>
             <button type="button" class="btn-collapse" data-sec="charts" aria-controls="secBodyCharts" aria-expanded="true">
               <span class="collapse-label">Collapse</span>
             </button>
           </div>
         </div>
+        <div id="helpBoxCharts" class="help-box" hidden data-i18n="help_charts"></div>
         <div id="secBodyCharts" class="sec-body">
           <div class="charts-grid">
             <div class="subpanel">
@@ -199,16 +371,25 @@
       <section class="panel-card" data-sec-card="telemetry">
         <div class="panel-head">
           <div class="head-copy">
-            <h2 class="panel-title" data-i18n="sec_telemetry">Host Telemetry</h2>
+            <div class="title-inline">
+              <svg class="ico ico-sm sec-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 14l4-4"></path>
+                <path d="M3.34 19a10 10 0 1 1 17.32 0"></path>
+              </svg>
+              <h2 class="panel-title" data-i18n="sec_telemetry">Host Telemetry</h2>
+            </div>
             <p class="panel-sub" data-i18n="sec_telemetry_sub">Select any card to inspect the 120-sample historical line chart.</p>
           </div>
           <div class="sec-actions">
+            <button type="button" class="btn-help" data-help="telemetry" aria-controls="helpBoxTelemetry" aria-expanded="false" aria-label="Toggle help for Host Telemetry">?</button>
             <button type="button" class="btn-collapse" data-sec="telemetry" aria-controls="secBodyTelemetry" aria-expanded="true">
               <span class="collapse-label">Collapse</span>
             </button>
           </div>
         </div>
+        <div id="helpBoxTelemetry" class="help-box" hidden data-i18n="help_telemetry"></div>
         <div id="secBodyTelemetry" class="sec-body">
+          <p id="runtimeHintPsutil" class="runtime-hint" hidden data-i18n="runtime_hint_psutil"></p>
           <div class="sys-grid">
             <button type="button" class="sys-card" data-tel-metric="cpu" aria-expanded="false" aria-controls="telemetryChartDrawer">
               <span class="sys-head">
@@ -280,18 +461,37 @@
         <div class="panel-head">
           <div class="head-copy">
             <div class="title-inline">
+              <svg class="ico ico-sm sec-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                <rect x="9" y="9" width="6" height="6"></rect>
+                <line x1="9" y1="1" x2="9" y2="4"></line>
+                <line x1="15" y1="1" x2="15" y2="4"></line>
+                <line x1="9" y1="20" x2="9" y2="23"></line>
+                <line x1="15" y1="20" x2="15" y2="23"></line>
+              </svg>
               <h2 class="panel-title" data-i18n="sec_mcu">Multi-MCU Target Estimator</h2>
               <span id="mcuSourceBadge" class="status-badge">analytical</span>
             </div>
             <p id="mcuSub" class="panel-sub">-</p>
           </div>
           <div class="sec-actions">
+            <button type="button" class="btn-help" data-help="mcu" aria-controls="helpBoxMcu" aria-expanded="false" aria-label="Toggle help for Multi-MCU Target Estimator">?</button>
             <button type="button" class="btn-collapse" data-sec="mcu" aria-controls="secBodyMcu" aria-expanded="true">
               <span class="collapse-label">Collapse</span>
             </button>
           </div>
         </div>
+        <div id="helpBoxMcu" class="help-box" hidden data-i18n="help_mcu"></div>
         <div id="secBodyMcu" class="sec-body">
+          <div id="mcuAnalyticalNote" class="inline-warn-note" role="note" hidden>
+            <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span data-i18n="mcu_analytical_warn">Caution: Analytical estimates use baseline scaling and can differ from on-device benchmarks. Provide ei_profile.json or onnx_profile.json in the run folder for higher accuracy.</span>
+          </div>
+
           <div class="mcu-compare-grid">
             <article class="mcu-profile-card">
               <div class="mcu-card-head">
@@ -365,6 +565,33 @@
               </dl>
             </article>
           </div>
+
+          <div class="mcu-matrix-section">
+            <div class="mcu-matrix-head">
+              <h3 class="subpanel-title" data-i18n="mcu_matrix_title">Compare All MCU Targets (int8)</h3>
+              <p class="panel-sub" data-i18n="mcu_matrix_sub">Click any row or press Enter/Space to switch the active deployment target.</p>
+            </div>
+            <div id="mcuMatrixWrap" class="mcu-matrix-wrap">
+              <table id="mcuMatrixTable" class="epoch-table mcu-matrix-table">
+                <thead>
+                  <tr>
+                    <th scope="col" data-i18n="mcu_col_target">Target</th>
+                    <th scope="col" data-i18n="mcu_col_family">Family</th>
+                    <th scope="col" data-i18n="mcu_col_latency">int8 Latency</th>
+                    <th scope="col" data-i18n="mcu_col_ram">Peak RAM</th>
+                    <th scope="col" data-i18n="mcu_col_flash">Flash</th>
+                    <th scope="col" data-i18n="mcu_col_status">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="mcuMatrixBody">
+                  <tr>
+                    <td colspan="6" class="table-empty" data-i18n="mcu_matrix_empty">No MCU target comparison rows available yet.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           <div class="mcu-footer">
             <span id="mcuModelStats" class="panel-sub mono">-</span>
             <span id="mcuSourceNote" class="panel-sub">-</span>
@@ -375,7 +602,15 @@
       <section class="panel-card" data-sec-card="table">
         <div class="panel-head">
           <div class="head-copy">
-            <h2 class="panel-title" data-i18n="sec_table">Epoch History</h2>
+            <div class="title-inline">
+              <svg class="ico ico-sm sec-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                <line x1="3" y1="9" x2="21" y2="9"></line>
+                <line x1="3" y1="15" x2="21" y2="15"></line>
+                <line x1="9" y1="3" x2="9" y2="21"></line>
+              </svg>
+              <h2 class="panel-title" data-i18n="sec_table">Epoch History</h2>
+            </div>
             <p id="tableSub" class="panel-sub">-</p>
           </div>
           <div class="sec-actions">
@@ -389,11 +624,13 @@
               </select>
             </label>
             <button id="btnSortOrder" type="button" class="btn btn-sm" aria-pressed="false" data-i18n="btn_sort_asc">Sort Ascending</button>
+            <button type="button" class="btn-help" data-help="table" aria-controls="helpBoxTable" aria-expanded="false" aria-label="Toggle help for Epoch History">?</button>
             <button type="button" class="btn-collapse" data-sec="table" aria-controls="secBodyTable" aria-expanded="true">
               <span class="collapse-label">Collapse</span>
             </button>
           </div>
         </div>
+        <div id="helpBoxTable" class="help-box" hidden data-i18n="help_table"></div>
         <div id="secBodyTable" class="sec-body">
           <div class="table-wrap">
             <table class="epoch-table">
@@ -422,16 +659,26 @@
       <section class="panel-card" data-sec-card="artifacts">
         <div class="panel-head">
           <div class="head-copy">
-            <h2 class="panel-title" data-i18n="sec_artifacts">Artifacts Preview</h2>
+            <div class="title-inline">
+              <svg class="ico ico-sm sec-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+              <h2 class="panel-title" data-i18n="sec_artifacts">Artifacts Preview</h2>
+            </div>
             <p id="artifactsSub" class="panel-sub">-</p>
           </div>
           <div class="sec-actions">
+            <button type="button" class="btn-help" data-help="artifacts" aria-controls="helpBoxArtifacts" aria-expanded="false" aria-label="Toggle help for Artifacts Preview">?</button>
             <button type="button" class="btn-collapse" data-sec="artifacts" aria-controls="secBodyArtifacts" aria-expanded="true">
               <span class="collapse-label">Collapse</span>
             </button>
           </div>
         </div>
+        <div id="helpBoxArtifacts" class="help-box" hidden data-i18n="help_artifacts"></div>
         <div id="secBodyArtifacts" class="sec-body">
+          <p id="runtimeHintPillow" class="runtime-hint" hidden data-i18n="runtime_hint_pillow"></p>
           <div id="artifactsEmpty" class="empty-inline">
             <p data-i18n="artifacts_empty">No whitelisted evaluation images found in the active run folder yet. Demo profiles run without disk image artifacts.</p>
           </div>
@@ -441,6 +688,62 @@
     </main>
   </div>
 
+  <div id="onboardModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="onboardTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="onboardTitle" class="modal-title" data-i18n="onb_title">Welcome to MCU YOLO Training Monitor</h2>
+          <p class="panel-sub" data-i18n="onb_sub">Local, dependency-light dashboard for live YOLO training metrics and multi-MCU deployment budgets.</p>
+        </div>
+        <button id="btnOnboardClose" type="button" class="btn modal-close" aria-label="Close guide">X</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="onb-section">
+          <h3 class="subpanel-title" data-i18n="onb_steps_heading">Quick Start (4 steps)</h3>
+          <ol class="onb-steps">
+            <li>
+              <strong data-i18n="onb_step1_title">Pick a Run or Demo Profile</strong>
+              <p data-i18n="onb_step1_desc">Use the top Run dropdown to monitor a discovered results.csv folder or preview a built-in synthetic Demo profile.</p>
+            </li>
+            <li>
+              <strong data-i18n="onb_step2_title">Inspect Curves &amp; Compare Baseline</strong>
+              <p data-i18n="onb_step2_desc">Toggle Total vs Component loss, pick a Compare Run to overlay dashed baseline curves, and use arrow keys on charts.</p>
+            </li>
+            <li>
+              <strong data-i18n="onb_step3_title">Check Telemetry &amp; Multi-MCU Matrix</strong>
+              <p data-i18n="onb_step3_desc">Click any Host Telemetry card for a 120-sample history chart, and click any MCU row to switch target budgets.</p>
+            </li>
+            <li>
+              <strong data-i18n="onb_step4_title">Export CSV, Report, or PNG</strong>
+              <p data-i18n="onb_step4_desc">Download epochs.csv and training_report.md anytime with zero extras, or export PNG charts when Pillow is installed.</p>
+            </li>
+          </ol>
+        </div>
+
+        <div class="onb-section">
+          <h3 class="subpanel-title" data-i18n="onb_warns_heading">Important Notes</h3>
+          <ul class="onb-warns">
+            <li data-i18n="onb_warn1">Demo mode generates synthetic curves only; it does not train a real model or write disk artifacts.</li>
+            <li data-i18n="onb_warn2">Analytical MCU numbers are rough estimates. Add a measured ei_profile.json for hardware-verified latency and RAM.</li>
+            <li data-i18n="onb_warn3">By default the server binds to loopback (127.0.0.1). Only pass --allow-lan on trusted networks.</li>
+            <li data-i18n="onb_warn4">CPU/RAM telemetry (psutil) and PNG export (Pillow) are optional [full]/[charts] extras; core monitoring uses Python stdlib.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <label class="chk-label" for="chkOnboardHide">
+          <input id="chkOnboardHide" type="checkbox" checked>
+          <span data-i18n="onb_dont_show">Don't show this guide again on startup</span>
+        </label>
+        <button id="btnOnboardStart" type="button" class="btn btn-primary" data-i18n="onb_start">Start Monitoring</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/i18n.js"></script>
+  <script src="/static/charts.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
